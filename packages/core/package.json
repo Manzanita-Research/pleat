@@ -1,7 +1,7 @@
 {
   "name": "@pleat/core",
-  "version": "0.1.0",
-  "description": "Algebraic, typed, zero-per-render styles for Effect and Foldkit apps.",
+  "version": "0.2.0",
+  "description": "Algebraic, typed, zero-per-render styles for Effect and Effect UI apps.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -15,7 +15,7 @@
     "css-in-ts",
     "atomic-css",
     "effect",
-    "foldkit",
+    "effect-ui",
     "design-tokens",
     "generative-ui"
   ],
@@ -39,11 +39,11 @@
     "csstype": "3.2.3"
   },
   "peerDependencies": {
-    "effect": "^4.0.0"
+    "effect": "^4.1.4"
   },
   "devDependencies": {
-    "effect": "4.0.0",
+    "effect": "4.1.7",
     "fast-check": "4.10.2",
-    "vitest": "5.0.3"
+    "vitest": "5.1.1"
   }
 }

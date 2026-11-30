@@ -25,7 +25,15 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - name: Install Chromium for the cascade test
+      - run: pnpm site:build
+      - name: Install Chromium for the browser tests
         run: pnpm --dir test/browser exec playwright-core install --with-deps chromium
       - run: pnpm test:browser
-      - run: pnpm site:build
+      - name: Keep the screenshots of the built docs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-screenshots
+          path: test/browser/screenshots
+          if-no-files-found: ignore
+          retention-days: 14

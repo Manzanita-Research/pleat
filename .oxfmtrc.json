@@ -46,8 +46,6 @@
     "**/.mcp.json",
     "**/.vscode/",
     "**/.idea/",
-    "repos/",
-    "FOLDKIT.md",
     ".agents/skills/",
     "skills-lock.json"
   ]

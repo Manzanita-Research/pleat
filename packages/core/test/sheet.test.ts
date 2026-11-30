@@ -52,6 +52,15 @@ describe('Sheet.render', () => {
   })
 })
 
+describe('Sheet.styleTag', () => {
+  test('carries a Content Security Policy nonce', () => {
+    expect(Sheet.styleTag('', { nonce: 'r4nd0m+/=' })).toMatch(
+      /^<style data-pleat nonce="r4nd0m\+\/=">/,
+    )
+    expect(() => Sheet.styleTag('', { nonce: '"><script>' })).toThrow()
+  })
+})
+
 describe('Global', () => {
   test('themes, rules, font faces, and keyframes land in their layers', () => {
     const tokens = Token.make({ surface: Token.color })
@@ -135,27 +144,59 @@ describe('When', () => {
     ])
   })
 
-  // NOTE: these selectors are what @foldkit/ui 0.167 sets on its parts. They are also
-  // condition keys, so changing one changes every class name that uses it.
-  test('selects the attributes @foldkit/ui sets', () => {
-    expect(When.label(When.open)).toBe('[data-open], [aria-expanded="true"]')
+  // NOTE: these selectors are what @effect/ui-kit sets on its parts; test/browser checks
+  // them against the real components. They are also condition keys, so changing one
+  // changes every class name that uses it.
+  test('selects the attributes @effect/ui-kit sets', () => {
+    expect(When.label(When.open)).toBe(
+      '[data-open], [data-popup-open], [data-panel-open], [aria-expanded="true"], [open]',
+    )
+    expect(When.label(When.closed)).toBe('[data-closed]')
     expect(When.label(When.selected)).toBe('[data-selected], [aria-selected="true"]')
+    expect(When.label(When.pressed)).toBe('[data-pressed], [aria-pressed="true"]')
+    expect(When.label(When.current)).toBe(
+      '[data-current], [aria-current]:not([aria-current="false"])',
+    )
     expect(When.label(When.checked)).toBe(
       ':checked, [data-checked], [aria-checked="true"]',
     )
     expect(When.label(When.indeterminate)).toBe(
       ':indeterminate, [data-indeterminate], [aria-checked="mixed"]',
     )
-    expect(When.label(When.highlighted)).toBe('[data-active]')
+    expect(When.label(When.highlighted)).toBe('[data-highlighted]')
     expect(When.label(When.disabled)).toBe(
       ':disabled, [data-disabled], [aria-disabled="true"]',
     )
     expect(When.label(When.invalid)).toBe('[data-invalid], [aria-invalid="true"]')
+    expect(When.label(When.valid)).toBe('[data-valid]')
+    expect(When.label(When.touched)).toBe('[data-touched]')
+    expect(When.label(When.dirty)).toBe('[data-dirty]')
+    expect(When.label(When.filled)).toBe('[data-filled]')
+    expect(When.label(When.focused)).toBe('[data-focused]')
+    expect(When.label(When.required)).toBe(
+      ':required, [data-required], [aria-required="true"]',
+    )
     expect(When.label(When.readonly)).toBe('[data-readonly], [aria-readonly="true"]')
-    expect(When.label(When.closed)).toBe('[data-closed]')
-    expect(When.label(When.entering)).toBe('[data-enter]')
-    expect(When.label(When.leaving)).toBe('[data-leave]')
-    expect(When.label(When.transitioning)).toBe('[data-transition]')
+    expect(When.label(When.placeholderShown)).toBe(
+      ':placeholder-shown, [data-placeholder]',
+    )
+    expect(When.label(When.starting)).toBe('[data-starting-style]')
+    expect(When.label(When.ending)).toBe('[data-ending-style]')
+    expect(When.label(When.transitioning)).toBe('[data-transitioning]')
+    expect(When.label(When.instant)).toBe('[data-instant]')
+    expect(When.label(When.side('top'))).toBe('[data-side="top"]')
+    expect(When.label(When.align('end'))).toBe('[data-align="end"]')
+    expect(When.label(When.orientation('vertical'))).toBe(
+      '[data-orientation="vertical"], [aria-orientation="vertical"]',
+    )
+    expect(When.label(When.anchorHidden)).toBe('[data-anchor-hidden]')
+  })
+
+  test('ranks transition states above open and below interaction', () => {
+    expect(When.compare(When.starting, When.open)).toBeGreaterThan(0)
+    expect(When.compare(When.ending, When.closed)).toBeGreaterThan(0)
+    expect(When.compare(When.instant, When.starting)).toBeGreaterThan(0)
+    expect(When.compare(When.instant, When.hover)).toBeLessThan(0)
   })
 
   test('ranks a mixed checkbox with checked, below interaction and disabled', () => {

@@ -23,12 +23,5 @@
       }
     ]
   },
-  "ignorePatterns": [
-    "repos/",
-    "**/dist/",
-    "**/node_modules/",
-    ".agents/",
-    ".claude/",
-    "**/*.d.ts"
-  ]
+  "ignorePatterns": ["**/dist/", "**/node_modules/", ".agents/", ".claude/", "**/*.d.ts"]
 }

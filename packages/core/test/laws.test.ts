@@ -45,6 +45,44 @@ describe('Style is an idempotent monoid', () => {
     )
   })
 
+  test('a class name reads back as the style that wrote it', () => {
+    fc.assert(
+      fc.property(style, a => {
+        expect(Style.fromClassName(a.className)).toEqual({ style: a, rest: [] })
+        expect(Style.fromClassName(`prose ${a.className}  x`).style).toBe(a)
+      }),
+      { numRuns: RUNS },
+    )
+  })
+
+  // NOTE: two styles' classes on one element is what a view gets when it appends class
+  // tokens. The browser then applies atoms in sheet order, which is what resolve models.
+  test("two styles' classes side by side read as what the cascade applies", () => {
+    fc.assert(
+      fc.property(style, style, (a, b) => {
+        const read = Style.fromClassName(`${a.className} ${b.className}`).style
+        const union = new Set([...a.atoms, ...b.atoms])
+        const conditions = [...union].flatMap(atom => atom.condition.atoms)
+        const isActive = (atom: When.Atom) => conditions.includes(atom)
+        const cascade = new Map<string, string>()
+        for (const atom of [...union]
+          .filter(atom => atom._tag === 'Declaration')
+          .sort(Sheet.compareAtoms)) {
+          cascade.set(`${atom.condition.key}|${atom.property}`, atom.value)
+        }
+        for (const atom of read.atoms) {
+          if (atom._tag === 'Declaration') {
+            expect(cascade.get(atom.slot)).toBe(atom.value)
+          }
+        }
+        expect(Style.resolve(read, isActive)).toEqual(
+          Style.resolve(Style.fromClassName(read.className).style, isActive),
+        )
+      }),
+      { numRuns: RUNS },
+    )
+  })
+
   test('the Effect Reducer agrees with merge', () => {
     fc.assert(
       fc.property(fc.array(style, { maxLength: 5 }), styles => {

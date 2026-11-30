@@ -434,10 +434,10 @@ export const css = (theme: Theme, selector: string = ':root'): string =>
   `${selector}{${theme.declarations.map(([name, value]) => `${name}:${value}`).join(';')}}`
 
 /** The theme's declarations as {@link Var.Binding}s, to apply it to one element through an
- *  inline style, next to the element's other bindings. With `@pleat/foldkit`:
+ *  inline style, next to the element's other bindings. With `@pleat/ui`:
  *
  *  ```ts
- *  h.div([...css(card, Var.bind(progress, model.percent), ...Theme.bindings(theme))], children)
+ *  h.div.pipe(css(card, Var.bind(progress, model.percent), ...Theme.bindings(theme)))
  *  ```
  *
  *  Its values were checked when the theme was made, so a theme decoded from outside the

@@ -1,16 +1,49 @@
-import type { Html, HtmlBuilder } from 'foldkit/html'
+import { Schema } from 'effect'
 
+import { UiSchema, type View } from '@effect/ui'
+import { Html } from '@effect/ui/html'
 import { Recipe, Style, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
-import { codeBlock } from '../code.ts'
+import { CodeBlock } from '../code.ts'
 import * as Design from '../design.ts'
-import { Message, type Model, type Size, type Tone } from '../message.ts'
-import { algebraRouter, generativeRouter, guideRouter } from '../route.ts'
+import { pageHref } from '../route.ts'
 import quickstartSource from '../snippet/quickstart.ts?raw'
 import transformsSource from '../snippet/transforms.ts?raw'
-import { FACE_COUNT, pleatView } from './pleat.ts'
-import { paragraph, rich } from './prose.ts'
+import { FACE_COUNT, Pleats } from './pleat.ts'
+import { Paragraph, Rich } from './prose.ts'
+
+// MODEL
+
+/** The playground button's tone. */
+export const Tone = Schema.Literals(['Primary', 'Neutral', 'Quiet'])
+/** The playground button's tone. */
+export type Tone = typeof Tone.Type
+
+/** The playground button's size. */
+export const Size = Schema.Literals(['Small', 'Medium', 'Large'])
+/** The playground button's size. */
+export type Size = typeof Size.Type
+
+/** The home page's state: the props of the button in the recipe playground. */
+export const HomeModel = Schema.Struct({
+  tone: Tone,
+  size: Size,
+  isPending: Schema.Boolean,
+})
+/** The home page's state. */
+export type HomeModel = typeof HomeModel.Type
+
+// MESSAGE
+
+/** What a reader does in the recipe playground. */
+export const HomeMessage = UiSchema.TaggedEnum({
+  SelectedTone: { tone: Tone },
+  SelectedSize: { size: Size },
+  UpdatedPending: { isPending: Schema.Boolean },
+})
+/** What a reader does in the recipe playground. */
+export type HomeMessage = typeof HomeMessage.Type
 
 const { color, font, radius, space, text } = Design.tokens
 
@@ -427,32 +460,31 @@ const closingText = Style.make({
 const TONES: ReadonlyArray<Tone> = ['Primary', 'Neutral', 'Quiet']
 const SIZES: ReadonlyArray<Size> = ['Small', 'Medium', 'Large']
 
-const segmented = <Option extends string>(
-  h: HtmlBuilder<Message>,
+const Segmented = <M, O extends string>(
+  h: Html.H<M>,
   label: string,
-  options: ReadonlyArray<Option>,
-  selected: Option,
-  toMessage: (option: Option) => Message,
-): Html =>
-  h.div(
-    [...css(control)],
-    [
-      h.span([...css(controlLabel)], [label]),
-      h.div(
-        [h.Role('group'), h.AriaLabel(label), ...css(Design.segment)],
+  options: ReadonlyArray<O>,
+  selected: O,
+  toMessage: (option: O) => M,
+) =>
+  h.div.pipe(css(control)).children(
+    h.span.pipe(css(controlLabel)).children(label),
+    h.div
+      .attr('role', 'group')
+      .attr('aria-label', label)
+      .pipe(css(Design.segment))
+      .children(
         options.map(option =>
-          h.button(
-            [
-              h.Type('button'),
-              h.AriaPressed(option === selected ? 'true' : 'false'),
-              h.OnClick(toMessage(option)),
-              ...css(Design.segmentButton),
-            ],
-            [option],
-          ),
+          h.button
+            .attrs({
+              type: 'button',
+              'aria-pressed': option === selected ? 'true' : 'false',
+            })
+            .on('click', toMessage(option))
+            .pipe(css(Design.segmentButton))
+            .children(option),
         ),
       ),
-    ],
   )
 
 const buttonSchemaDocument = Recipe.jsonSchema(Design.button)
@@ -462,19 +494,20 @@ const buttonSchema = JSON.stringify(
   2,
 )
 
-const stageView = (
-  h: HtmlBuilder<Message>,
+const Stage = <M, C extends View.Content<M>>(
+  h: Html.H<M>,
   number: string,
   label: string,
-  content: Html,
-): Html =>
-  h.div(
-    [...css(stage)],
-    [
-      h.span([...css(stageLabel)], [h.span([...css(stageNumber)], [number]), label]),
+  content: C,
+) =>
+  h.div
+    .pipe(css(stage))
+    .children(
+      h.span
+        .pipe(css(stageLabel))
+        .children(h.span.pipe(css(stageNumber)).children(number), label),
       content,
-    ],
-  )
+    )
 
 const LEDGER: ReadonlyArray<readonly [figure: string, body: string]> = [
   ['90 ns', 'to resolve a recipe to its class names. cva takes 228.'],
@@ -483,160 +516,127 @@ const LEDGER: ReadonlyArray<readonly [figure: string, body: string]> = [
   ['4 laws', 'checked by property tests, and in Chromium against the cascade.'],
 ]
 
-const specimenView = (h: HtmlBuilder<Message>): Html =>
-  h.figure(
-    [h.AriaLabel('What Pleat compiles a style to')],
-    [
-      h.div(
-        [...css(specimen)],
-        [
-          stageView(
+const Specimen = <M>(h: Html.H<M>) =>
+  h.figure
+    .attr('aria-label', 'What Pleat compiles a style to')
+    .children(
+      h.div
+        .pipe(css(specimen))
+        .children(
+          Stage(
             h,
             '1',
             'A value you write',
-            h.pre([...css(specimenCode)], [SPECIMEN_SOURCE]),
+            h.pre.pipe(css(specimenCode)).children(SPECIMEN_SOURCE),
           ),
-          stageView(
+          Stage(
             h,
             '2',
             'Atoms, compiled at module load',
-            h.div(
-              [...css(scroller)],
-              [
-                h.table(
-                  [...css(atomTable)],
-                  [
+            h.div
+              .pipe(css(scroller))
+              .children(
+                h.table
+                  .pipe(css(atomTable))
+                  .children(
                     h.tbody(
-                      [],
                       Style.declarations(specimenStyle).map(entry =>
                         h.tr(
-                          [],
-                          [
-                            h.td([...css(conditionCell)], [entry.condition]),
-                            h.td([...css(atomCell)], [entry.property]),
-                            h.td([...css(atomCell)], [entry.value]),
-                          ],
+                          h.td.pipe(css(conditionCell)).children(entry.condition),
+                          h.td.pipe(css(atomCell)).children(entry.property),
+                          h.td.pipe(css(atomCell)).children(entry.value),
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+              ),
           ),
-          stageView(
+          Stage(
             h,
             '3',
             'One attribute for the view',
-            h.p(
-              [...css(classOutput)],
-              [
+            h.p
+              .pipe(css(classOutput))
+              .children(
                 'css(card)\n→ class="',
-                h.span([...css(classValue)], [specimenStyle.className]),
+                h.span.pipe(css(classValue)).children(specimenStyle.className),
                 '"',
-              ],
-            ),
-          ),
-        ],
-      ),
-      h.dl(
-        [...css(ledger)],
-        LEDGER.map(([figure, body]) =>
-          h.div([], [h.dt([...css(ledgerFigure)], [figure]), h.dd([], [body])]),
-        ),
-      ),
-    ],
-  )
-
-const playgroundView = (model: Model, h: HtmlBuilder<Message>): Html => {
-  const { tone, size, isPending } = model.playground
-  const style = Design.button({ tone, size, isPending })
-  return h.div(
-    [...css(playground)],
-    [
-      h.div(
-        [...css(controls)],
-        [
-          segmented(h, 'tone', TONES, tone, option =>
-            Message.SelectedTone({ tone: option }),
-          ),
-          segmented(h, 'size', SIZES, size, option =>
-            Message.SelectedSize({ size: option }),
-          ),
-          segmented(
-            h,
-            'isPending',
-            ['false', 'true'],
-            isPending ? 'true' : 'false',
-            option => Message.UpdatedPending({ isPending: option === 'true' }),
-          ),
-        ],
-      ),
-      h.div(
-        [...css(liveStage)],
-        [
-          h.span([...css(stageCaption)], ['Live']),
-          h.button(
-            [h.Type('button'), ...css(style)],
-            [isPending ? 'Saving…' : 'Save changes'],
-          ),
-        ],
-      ),
-      h.div(
-        [...css(output)],
-        [
-          h.div(
-            [...css(Design.stack(space[3]))],
-            [
-              h.span(
-                [...css(controlLabel)],
-                [`button(${JSON.stringify({ tone, size, isPending })})`],
               ),
-              h.p([...css(mono)], [`class="${style.className}"`]),
-              h.div(
-                [...css(tableFrame)],
-                [
-                  h.table(
-                    [...css(declarationTable)],
-                    [
-                      h.thead(
-                        [],
-                        [
-                          h.tr(
-                            [],
-                            ['condition', 'property', 'value'].map(label =>
-                              h.th([...css(headCell)], [label]),
-                            ),
-                          ),
-                        ],
+          ),
+        ),
+      h.dl
+        .pipe(css(ledger))
+        .children(
+          LEDGER.map(([figure, body]) =>
+            h.div(h.dt.pipe(css(ledgerFigure)).children(figure), h.dd(body)),
+          ),
+        ),
+    )
+
+const Playground = (h: Html.H<HomeMessage>, model: HomeModel) => {
+  const { tone, size, isPending } = model
+  const style = Design.button({ tone, size, isPending })
+  return h.div.pipe(css(playground)).children(
+    h.div.pipe(css(controls)).children(
+      Segmented(h, 'tone', TONES, tone, option =>
+        HomeMessage.SelectedTone({ tone: option }),
+      ),
+      Segmented(h, 'size', SIZES, size, option =>
+        HomeMessage.SelectedSize({ size: option }),
+      ),
+      Segmented(h, 'isPending', ['false', 'true'], isPending ? 'true' : 'false', option =>
+        HomeMessage.UpdatedPending({ isPending: option === 'true' }),
+      ),
+    ),
+    h.div.pipe(css(liveStage)).children(
+      h.span.pipe(css(stageCaption)).children('Live'),
+      h.button
+        .attr('type', 'button')
+        .pipe(css(style))
+        .children(isPending ? 'Saving…' : 'Save changes'),
+    ),
+    h.div
+      .pipe(css(output))
+      .children(
+        h.div
+          .pipe(css(Design.stack(space[3])))
+          .children(
+            h.span
+              .pipe(css(controlLabel))
+              .children(`button(${JSON.stringify({ tone, size, isPending })})`),
+            h.p.pipe(css(mono)).children(`class="${style.className}"`),
+            h.div
+              .pipe(css(tableFrame))
+              .children(
+                h.table
+                  .pipe(css(declarationTable))
+                  .children(
+                    h.thead(
+                      h.tr(
+                        ['condition', 'property', 'value'].map(label =>
+                          h.th.pipe(css(headCell)).children(label),
+                        ),
                       ),
-                      h.tbody(
-                        [],
-                        Style.declarations(style).map(entry =>
-                          h.tr(
-                            [],
-                            [entry.condition, entry.property, entry.value].map(value =>
-                              h.td([...css(cell)], [value]),
-                            ),
+                    ),
+                    h.tbody(
+                      Style.declarations(style).map(entry =>
+                        h.tr(
+                          [entry.condition, entry.property, entry.value].map(value =>
+                            h.td.pipe(css(cell)).children(value),
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ],
               ),
-            ],
           ),
-          h.div(
-            [...css(Design.stack(space[3]))],
-            [
-              h.span([...css(controlLabel)], ['Recipe.jsonSchema(button)']),
-              h.pre([...css(schemaFrame)], [buttonSchema]),
-            ],
+        h.div
+          .pipe(css(Design.stack(space[3])))
+          .children(
+            h.span.pipe(css(controlLabel)).children('Recipe.jsonSchema(button)'),
+            h.pre.pipe(css(schemaFrame)).children(buttonSchema),
           ),
-        ],
       ),
-    ],
   )
 }
 
@@ -647,11 +647,11 @@ const STEPS: ReadonlyArray<readonly [title: string, body: string]> = [
   ],
   [
     'Choose',
-    'In the view, `badge({ status })` picks a finished style with a few map lookups, and `css()` hands Foldkit one `Class` attribute it has already built. Nothing about CSS happens during render.',
+    'In the view, `badge({ status })` picks a finished style with a few map lookups, and `css()` gives the element a class it has already built. Nothing about CSS happens during render.',
   ],
   [
     'Ship',
-    'On the server, `renderDocument` puts the rules a page uses in its `<head>`. The client computes the same class names, so hydration matches.',
+    'On the server, `withPleat` puts the rules a page uses in its `<head>`. The client computes the same class names, so hydration matches.',
   ],
 ]
 
@@ -661,8 +661,8 @@ const PILLARS: ReadonlyArray<readonly [title: string, body: string]> = [
     'Merging is associative, has an identity, and changes nothing when repeated. Property tests check the laws, and a Chromium test checks that the cascade agrees with them.',
   ],
   [
-    'Built for Foldkit',
-    'One `css()` spread per element. Conditions match `@foldkit/ui` states like `data-open` and `data-disabled`. Variant props are Schemas, like your Model.',
+    'Built for Effect UI',
+    'Pipe a builder through `css()` and it is styled. Conditions match `@effect/ui-kit` states like `data-open` and `data-disabled`. Variant props are Schemas, like your Model.',
   ],
   [
     'Fast on both sides',
@@ -674,218 +674,187 @@ const PILLARS: ReadonlyArray<readonly [title: string, body: string]> = [
   ],
 ]
 
-export const homeView = (model: Model, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [],
-    [
-      h.section(
-        [h.AriaLabel('Introduction')],
-        [
-          h.div(
-            [...css(heroTitle)],
-            [h.h1([...css(title)], ['Styles are values. Pleat folds them.'])],
+/** The home page, with the recipe playground. Its state is the playground button's props. */
+export const HomePage = Html.component({
+  name: 'HomePage',
+  model: HomeModel,
+  message: HomeMessage,
+}).make({
+  init: () => ({ tone: 'Primary', size: 'Medium', isPending: false }),
+  update: {
+    SelectedTone: ($, { tone }) => $.evolve({ tone }),
+    SelectedSize: ($, { size }) => $.evolve({ size }),
+    UpdatedPending: ($, { isPending }) => $.evolve({ isPending }),
+  },
+  view: (h, model) =>
+    h.div(
+      h.section.attr('aria-label', 'Introduction').children(
+        h.div
+          .pipe(css(heroTitle))
+          .children(
+            h.h1.pipe(css(title)).children('Styles are values. Pleat folds them.'),
           ),
-          pleatView(h),
-          h.p(
-            [...css(bandCaption)],
-            [
-              h.span(
-                [],
-                [
-                  `${FACE_COUNT} elements and two conditions. No JavaScript moves it. `,
-                  h.span([...css(whenHoverable)], ['Run your pointer across it.']),
-                ],
-              ),
-            ],
-          ),
-          h.div(
-            [...css(dek)],
-            [
-              h.p(
-                [...css(Design.lede)],
-                [
-                  'Merge, nest, and vary styles by Model, with laws that hold. Pleat compiles every rule to atomic CSS before the first render, so your views only choose among them.',
-                ],
-              ),
-              h.div(
-                [...css(actions)],
-                [
-                  h.div(
-                    [...css(Design.row(space[4]))],
-                    [
-                      h.a(
-                        [
-                          h.Href(guideRouter()),
-                          ...css(Design.button({ tone: 'Primary', size: 'Large' })),
-                        ],
-                        ['Read the guide'],
-                      ),
-                      h.a(
-                        [h.Href(algebraRouter()), ...css(Design.link)],
-                        ['See the algebra'],
-                      ),
-                    ],
-                  ),
-                  h.code([...css(install)], ['pnpm add @pleat/core @pleat/foldkit']),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-      h.section(
-        [h.AriaLabel('In brief'), ...css(manifesto)],
-        [
-          h.p(
-            [...css(manifestoText)],
-            [
-              'A style is data, so everything about it is known before the first render. A recipe call is a few map lookups. A server-rendered page ships only the CSS it uses. And a language model building your interface can choose styles, but never write CSS.',
-            ],
-          ),
-        ],
-      ),
-      h.section(
-        [...css(Design.container)],
-        [h.h2([...css(sectionTitle)], ['What Pleat makes of a style']), specimenView(h)],
-      ),
-      h.section(
-        [...css(section)],
-        [
-          h.h2([...css(sectionTitle)], ['How it works']),
-          h.div(
-            [...css(split)],
-            [
-              codeBlock(h, quickstartSource, 'post.ts'),
-              h.ol(
-                [...css(steps)],
-                STEPS.map(([heading, body], index) =>
-                  h.li(
-                    [...css(step)],
-                    [
-                      h.span([...css(stepNumber)], [`${index + 1}`]),
-                      h.div(
-                        [...css(Design.stack(space[2]))],
-                        [
-                          h.h3([...css(Design.subheading)], [heading]),
-                          h.p([...css(Design.muted)], rich(h, body)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      h.section(
-        [...css(Design.container)],
-        [
-          h.h2([...css(sectionTitle)], ['What you get']),
-          h.dl(
-            [...css(pillars)],
-            PILLARS.map(([heading, body]) =>
-              h.div(
-                [...css(pillar)],
-                [
-                  h.dt([...css(pillarTitle)], [heading]),
-                  h.dd([...css(Design.muted)], rich(h, body)),
-                ],
-              ),
+        Pleats(h),
+        h.p
+          .pipe(css(bandCaption))
+          .children(
+            h.span(
+              `${FACE_COUNT} elements and two conditions. No JavaScript moves it. `,
+              h.span.pipe(css(whenHoverable)).children('Run your pointer across it.'),
             ),
           ),
-        ],
-      ),
-      h.section(
-        [h.Id('playground'), ...css(section)],
-        [
-          h.div(
-            [...css(Design.stack(space[4]))],
-            [
-              h.h2([...css(Design.heading)], ['Try a recipe']),
-              h.p(
-                [...css(intro)],
-                rich(
-                  h,
-                  'This is the button this site uses. Each choice below is a Message; the view calls `button(props)` and gets back a style that was compiled when the page loaded. The JSON Schema is what a model would see.',
-                ),
-              ),
-            ],
+        h.div.pipe(css(dek)).children(
+          h.p
+            .pipe(css(Design.lede))
+            .children(
+              'Merge, nest, and vary styles by Model, with laws that hold. Pleat compiles every rule to atomic CSS before the first render, so your views only choose among them.',
+            ),
+          h.div.pipe(css(actions)).children(
+            h.div.pipe(css(Design.row(space[4]))).children(
+              h.a
+                .attr('href', pageHref('Guide'))
+                .pipe(css(Design.button({ tone: 'Primary', size: 'Large' })))
+                .children('Read the guide'),
+              h.a
+                .attr('href', pageHref('Algebra'))
+                .pipe(css(Design.link))
+                .children('See the algebra'),
+            ),
+            h.code.pipe(css(install)).children('pnpm add @pleat/core @pleat/ui'),
           ),
-          h.div([...css(Style.make({ height: space[7] }))]),
-          playgroundView(model, h),
-        ],
+        ),
       ),
-      h.section(
-        [...css(Design.container)],
-        [
-          h.div(
-            [...css(split)],
-            [
-              h.div(
-                [...css(Design.stack(space[4]))],
-                [
-                  h.h2(
-                    [...css(Design.heading)],
-                    ['Change styles with functions, not overrides'],
+      h.section
+        .attr('aria-label', 'In brief')
+        .pipe(css(manifesto))
+        .children(
+          h.p
+            .pipe(css(manifestoText))
+            .children(
+              'A style is data, so everything about it is known before the first render. A recipe call is a few map lookups. A server-rendered page ships only the CSS it uses. And a language model building your interface can choose styles, but never write CSS.',
+            ),
+        ),
+      h.section
+        .pipe(css(Design.container))
+        .children(
+          h.h2.pipe(css(sectionTitle)).children('What Pleat makes of a style'),
+          Specimen(h),
+        ),
+      h.section
+        .pipe(css(section))
+        .children(
+          h.h2.pipe(css(sectionTitle)).children('How it works'),
+          h.div
+            .pipe(css(split))
+            .children(
+              CodeBlock(h, quickstartSource, 'post.ts'),
+              h.ol
+                .pipe(css(steps))
+                .children(
+                  STEPS.map(([heading, body], index) =>
+                    h.li
+                      .pipe(css(step))
+                      .children(
+                        h.span.pipe(css(stepNumber)).children(`${index + 1}`),
+                        h.div
+                          .pipe(css(Design.stack(space[2])))
+                          .children(
+                            h.h3.pipe(css(Design.subheading)).children(heading),
+                            h.p.pipe(css(Design.muted)).children(Rich(h, body)),
+                          ),
+                      ),
                   ),
-                  paragraph(
+                ),
+            ),
+        ),
+      h.section
+        .pipe(css(Design.container))
+        .children(
+          h.h2.pipe(css(sectionTitle)).children('What you get'),
+          h.dl
+            .pipe(css(pillars))
+            .children(
+              PILLARS.map(([heading, body]) =>
+                h.div
+                  .pipe(css(pillar))
+                  .children(
+                    h.dt.pipe(css(pillarTitle)).children(heading),
+                    h.dd.pipe(css(Design.muted)).children(Rich(h, body)),
+                  ),
+              ),
+            ),
+        ),
+      h.section
+        .id('playground')
+        .pipe(css(section))
+        .children(
+          h.div
+            .pipe(css(Design.stack(space[4])))
+            .children(
+              h.h2.pipe(css(Design.heading)).children('Try a recipe'),
+              h.p
+                .pipe(css(intro))
+                .children(
+                  Rich(
+                    h,
+                    'This is the button this site uses. Each choice below is a Message; the view calls `button(props)` and gets back a style that was compiled when the page loaded. The JSON Schema is what a model would see.',
+                  ),
+                ),
+            ),
+          h.div.pipe(css(Style.make({ height: space[7] }))),
+          Playground(h, model),
+        ),
+      h.section
+        .pipe(css(Design.container))
+        .children(
+          h.div
+            .pipe(css(split))
+            .children(
+              h.div
+                .pipe(css(Design.stack(space[4])))
+                .children(
+                  h.h2
+                    .pipe(css(Design.heading))
+                    .children('Change styles with functions, not overrides'),
+                  Paragraph(
                     h,
                     'A transform is a function from style to style. `Style.evolve` maps values where they are declared, and `Calc` and `Color` return CSS functions over your tokens, so a transform written once holds under every theme.',
                   ),
-                  paragraph(
+                  Paragraph(
                     h,
                     'Recipes take finished styles as branches. Props pick a branch; they never build one. So every rule a recipe can produce is known when its module loads, which is what makes extraction, server rendering, and generated interfaces possible. The [algebra page](/algebra) has the details.',
                   ),
-                ],
-              ),
-              codeBlock(h, transformsSource, 'button.ts'),
-            ],
+                ),
+              CodeBlock(h, transformsSource, 'button.ts'),
+            ),
+        ),
+      h.section.pipe(css(section, closing)).children(
+        h.div.pipe(css(closingInner)).children(
+          h.div
+            .pipe(css(Design.stack(space[4])))
+            .children(
+              h.p
+                .pipe(css(closingText))
+                .children(
+                  'Pleat styles apps built on Effect UI, deployed by Alchemy to Cloudflare, typed with Effect.',
+                ),
+              h.p
+                .pipe(css(Design.muted))
+                .children(
+                  'This site is one: an Effect UI app rendered to static pages, styled only with Pleat, and deployed to Cloudflare by an Alchemy stack.',
+                ),
+            ),
+          h.div.pipe(css(Design.row(space[4]))).children(
+            h.a
+              .attr('href', pageHref('Guide'))
+              .pipe(css(Design.button({ tone: 'Primary', size: 'Large' })))
+              .children('Start the guide'),
+            h.a
+              .attr('href', pageHref('Generative'))
+              .pipe(css(Design.link))
+              .children('Generative interfaces'),
           ),
-        ],
+        ),
       ),
-      h.section(
-        [...css(section, closing)],
-        [
-          h.div(
-            [...css(closingInner)],
-            [
-              h.div(
-                [...css(Design.stack(space[4]))],
-                [
-                  h.p(
-                    [...css(closingText)],
-                    [
-                      'Pleat is the styling layer of the FACE stack: Foldkit, Alchemy, Cloudflare, Effect.',
-                    ],
-                  ),
-                  h.p(
-                    [...css(Design.muted)],
-                    [
-                      'This site is one: a Foldkit app rendered to static pages, styled only with Pleat, and deployed to Cloudflare by an Alchemy stack.',
-                    ],
-                  ),
-                ],
-              ),
-              h.div(
-                [...css(Design.row(space[4]))],
-                [
-                  h.a(
-                    [
-                      h.Href(guideRouter()),
-                      ...css(Design.button({ tone: 'Primary', size: 'Large' })),
-                    ],
-                    ['Start the guide'],
-                  ),
-                  h.a(
-                    [h.Href(generativeRouter()), ...css(Design.link)],
-                    ['Generative interfaces'],
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-    ],
-  )
+    ),
+})
