@@ -360,6 +360,7 @@ describe('the contrast page', () => {
       expect(await apcaScore.textContent()).toContain('Fail')
       expect(await wcagScore.textContent()).toContain('Pass')
       const blackLabel = await labelColor()
+      await demo.screenshot({ path: join(SCREENSHOTS, 'contrast-black-label.png') })
 
       await lightness.fill('100')
       // White on the same orange: the metrics trade places, the preview's label follows
@@ -368,7 +369,7 @@ describe('the contrast page', () => {
       await expect.poll(() => wcagScore.textContent()).toContain('Fail')
       await expect.poll(labelColor).not.toBe(blackLabel)
       expect(await orange.getAttribute('aria-pressed')).toBe('false')
-      await screenshot(page, 'contrast-white-label')
+      await demo.screenshot({ path: join(SCREENSHOTS, 'contrast-white-label.png') })
       expect(problems).toEqual([])
     } finally {
       await page.close()
