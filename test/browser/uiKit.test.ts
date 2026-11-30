@@ -176,8 +176,12 @@ describe('@effect/ui-kit parts styled with Pleat, rendered on the server and hyd
   const ruleCopies = (page: Page, className: string) =>
     page.evaluate(name => {
       const leaves = (rules: CSSRuleList): ReadonlyArray<CSSRule> =>
+        // NOTE: with CSS nesting a style rule has `cssRules` too, so a rule with a
+        // selector is a leaf here, not a group.
         [...rules].flatMap(rule =>
-          'cssRules' in rule ? leaves((rule as CSSGroupingRule).cssRules) : [rule],
+          'cssRules' in rule && !('selectorText' in rule)
+            ? leaves((rule as CSSGroupingRule).cssRules)
+            : [rule],
         )
       return [...document.styleSheets, ...document.adoptedStyleSheets]
         .flatMap(sheet => leaves(sheet.cssRules))
