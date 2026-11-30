@@ -40,6 +40,14 @@ export type Props<S extends Shape, D extends Partial<S>> = {
     | undefined
 }
 
+/** The arguments a recipe is called with. A recipe whose every dimension has a default
+ *  can be called with none: `divider()` is `divider({})`. */
+export type Arguments<S extends Shape, D extends Partial<S>> = [
+  Exclude<keyof S, keyof D>,
+] extends [never]
+  ? [props?: Props<S, D>]
+  : [props: Props<S, D>]
+
 type FieldSchema<A> = [A] extends [boolean]
   ? Schema.Boolean
   : Schema.Literals<ReadonlyArray<Extract<A, string>>>
@@ -86,7 +94,7 @@ const TypeId = '~@pleat/core/Recipe'
  *  The props are described by {@link Recipe.schema}, so a language model can be asked for
  *  them with JSON Schema and its answer decoded before it reaches the view. */
 export interface Recipe<S extends Shape, D extends Partial<S>> extends Pipeable {
-  (props: Props<S, D>): Style.Style
+  (...args: Arguments<S, D>): Style.Style
   readonly [TypeId]: typeof TypeId
   readonly name: string | undefined
   /** The option values of each dimension, in declaration order. */
@@ -145,6 +153,7 @@ const toStyle = (input: Style.Style | Declarations): Style.Style =>
  *  })
  *
  *  button({ tone: 'Primary' })
+ *  button() // every dimension has a default, so the props can be left out
  *  ``` */
 export const make = <const V extends Variants, const D extends Partial<ShapeOf<V>> = {}>(
   config: Config<V, D>,
@@ -210,7 +219,7 @@ export const make = <const V extends Variants, const D extends Partial<ShapeOf<V
 
   const root: CacheNode = new Map()
 
-  const resolve = (props: Readonly<Record<string, unknown>>): Style.Style => {
+  const resolve = (props: Readonly<Record<string, unknown>> = {}): Style.Style => {
     let node = root
     for (const dimension of dimensionNames) {
       const raw = props[dimension] ?? defaults[dimension]
@@ -304,7 +313,7 @@ export const combinations = <S extends Shape, D extends Partial<S>>(
     // NOTE: each selection holds one listed value per dimension, which is an S,
     // and a complete S is valid props whatever the defaults are.
     const props = selection as S
-    return { props, style: recipe(props as unknown as Props<S, D>) }
+    return { props, style: recipe(...([props] as unknown as Arguments<S, D>)) }
   })
 }
 

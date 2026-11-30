@@ -244,10 +244,6 @@ importers:
         version: 5.1.1(@types/node@24.19.1)(vite@8.3.6(@types/node@24.19.1)(yaml@2.9.1))
 
   packages/ui:
-    dependencies:
-      '@pleat/core':
-        specifier: workspace:^
-        version: link:../core
     devDependencies:
       '@effect/ui':
         specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263b0b1ee6560c71656d39a2ae559b06a27c
@@ -258,6 +254,9 @@ importers:
       '@effect/vitest':
         specifier: 4.1.7
         version: 4.1.7(effect@4.1.7)(vitest@5.1.1(@types/node@24.19.1)(vite@8.3.6(@types/node@24.19.1)(yaml@2.9.1)))
+      '@pleat/core':
+        specifier: workspace:^
+        version: link:../core
       effect:
         specifier: 4.1.7
         version: 4.1.7

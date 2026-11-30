@@ -394,10 +394,7 @@ const NestedView = <M>(h: Html.H<M>, scope: Scope) => {
         .attr('type', 'button')
         .pipe(css(Components.button({ tone: 'Primary' })))
         .children('Save'),
-      h.button
-        .attr('type', 'button')
-        .pipe(css(Components.button({})))
-        .children('Cancel'),
+      h.button.attr('type', 'button').pipe(css(Components.button())).children('Cancel'),
       h.span.pipe(css(Components.badge({ tone: 'Accent' }))).children('New'),
     )
   return NestedLevel(h, scope, [
