@@ -127,7 +127,10 @@ const MODULES: ReadonlyArray<Module> = [
         'Recipe.make({ name, base, variants, defaults, compounds, descriptions })',
         'Creates a recipe. Options named `true` and `false` make a boolean dimension.',
       ],
-      ['recipe(props)', 'The style for those props; the same object for equal props.'],
+      [
+        'recipe(props)',
+        'The style for those props; the same object for equal props. The props can be left out when every dimension has a default.',
+      ],
       [
         'recipe.schema',
         'An Effect Schema for the props. Defaulted dimensions are optional.',

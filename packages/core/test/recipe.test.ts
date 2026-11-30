@@ -50,6 +50,28 @@ describe('Recipe', () => {
     expect(button({ size: 'Small' })).toBe(button({ size: 'Small', tone: 'Neutral' }))
   })
 
+  test('needs no props when every dimension has a default', () => {
+    const divider = Recipe.make({
+      base: { borderStyle: 'solid' },
+      variants: {
+        weight: { Thin: { borderWidth: 1 }, Thick: { borderWidth: 3 } },
+        isDashed: { true: { borderStyle: 'dashed' } },
+      },
+      defaults: { weight: 'Thin', isDashed: false },
+    })
+    expect(divider()).toBe(divider({}))
+    expect(divider()).toBe(divider({ weight: 'Thin', isDashed: false }))
+    expect(Style.resolve(divider())).toEqual({ borderStyle: 'solid', borderWidth: '1px' })
+    expect(Recipe.make({ variants: {} })()).toBe(Style.empty)
+  })
+
+  test('needs props while a dimension has no default', () => {
+    expect(() =>
+      // @ts-expect-error size has no default
+      button(),
+    ).toThrow(/got undefined for size/)
+  })
+
   test('rejects options it does not have', () => {
     expect(() =>
       // @ts-expect-error Huge is not a size
@@ -107,7 +129,7 @@ describe('one-sided boolean dimensions', () => {
     expect(spinner({ isBusy: true })).toBe(busy)
     expect(spinner({ isBusy: false })).toBe(Style.make({ cursor: 'pointer' }))
     expect(idle({ isIdle: true })).toBe(Style.empty)
-    expect(idle({})).toBe(busy)
+    expect(idle()).toBe(busy)
   })
 
   test('list both values, decode both values, and default to the absent branch', () => {
@@ -119,7 +141,7 @@ describe('one-sided boolean dimensions', () => {
       variants: { isBusy: { true: busy } },
       defaults: { isBusy: false },
     })
-    expect(quiet({})).toBe(Style.empty)
+    expect(quiet()).toBe(Style.empty)
   })
 
   test('a dimension with no options is a configuration error', () => {

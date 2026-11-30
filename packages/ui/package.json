@@ -43,14 +43,13 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
-  "dependencies": {
-    "@pleat/core": "workspace:^"
-  },
   "peerDependencies": {
     "@effect/ui": "*",
+    "@pleat/core": "^0.2.0",
     "effect": "^4.1.4"
   },
   "devDependencies": {
+    "@pleat/core": "workspace:^",
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263b0b1ee6560c71656d39a2ae559b06a27c",
     "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@6679263b0b1ee6560c71656d39a2ae559b06a27c",
     "@effect/vitest": "4.1.7",
