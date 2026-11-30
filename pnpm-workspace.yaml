@@ -1,3 +1,17 @@
 packages:
   - packages/*
   - site
+  - bench
+  - test/browser
+# This code generator uses TypeScript's JS API; source checks use root TS 7.
+packageExtensions:
+  capnp-es@0.0.16:
+    dependencies:
+      typescript: 5.9.3
+# Cloudflare's unenv preset names this exact version as its peer.
+overrides:
+  unenv: 2.0.0-rc.24
+
+# Alchemy uses workerd for the Cloudflare runtime.
+allowBuilds:
+  workerd@1.20261026.1: true

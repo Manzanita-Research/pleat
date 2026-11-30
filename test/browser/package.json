@@ -1,0 +1,20 @@
+{
+  "name": "pleat-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263b0b1ee6560c71656d39a2ae559b06a27c",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@6679263b0b1ee6560c71656d39a2ae559b06a27c",
+    "@pleat/core": "workspace:*",
+    "@pleat/ui": "workspace:*",
+    "effect": "4.1.7",
+    "fast-check": "4.10.2",
+    "playwright-core": "1.64.0",
+    "tailwindcss": "4.3.3",
+    "vite": "8.3.6",
+    "vitest": "5.1.1"
+  }
+}

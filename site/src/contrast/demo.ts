@@ -1,7 +1,8 @@
-import { Theme, Token } from '@pleat/core'
-import { Option, Schema } from 'effect'
+import { Schema } from 'effect'
 
-import { meetsContrast, pair, type Pair } from './check.ts'
+import { Theme, Token } from '@pleat/core'
+
+import { type Pair, meetsContrast, pair } from './check.ts'
 
 // MODEL
 
@@ -11,6 +12,7 @@ export const Oklch = Schema.Struct({
   chroma: Schema.Number,
   hue: Schema.Number,
 })
+/** A color as the demo's sliders edit it. */
 export type Oklch = typeof Oklch.Type
 
 /** The demo's palette, one color per token. */
@@ -24,8 +26,10 @@ export const Palette = Schema.Struct({
   placeholder: Oklch,
   border: Oklch,
 })
+/** The demo's palette. */
 export type Palette = typeof Palette.Type
 
+/** A color in the palette that the sliders can edit. */
 export const Swatch = Schema.Literals([
   'Surface',
   'Text',
@@ -36,20 +40,18 @@ export const Swatch = Schema.Literals([
   'Placeholder',
   'Border',
 ])
+/** A color in the palette that the sliders can edit. */
 export type Swatch = typeof Swatch.Type
 
+/** An OKLCH channel, one slider each. */
 export const Channel = Schema.Literals(['Lightness', 'Chroma', 'Hue'])
+/** An OKLCH channel. */
 export type Channel = typeof Channel.Type
 
+/** A palette the demo can start from. */
 export const PalettePreset = Schema.Literals(['Light', 'Dark', 'Orange'])
+/** A palette the demo can start from. */
 export type PalettePreset = typeof PalettePreset.Type
-
-export const ContrastDemo = Schema.Struct({
-  palette: Palette,
-  swatch: Swatch,
-  preset: Schema.Option(PalettePreset),
-})
-export type ContrastDemo = typeof ContrastDemo.Type
 
 /** The palette field each swatch edits. */
 export const SWATCH_KEY: Readonly<Record<Swatch, keyof Palette>> = {
@@ -72,6 +74,7 @@ export const CHANNEL_RANGE: Readonly<
   Hue: { min: 0, max: 360, step: 1 },
 }
 
+/** The color field each slider edits. */
 export const CHANNEL_KEY: Readonly<Record<Channel, keyof Oklch>> = {
   Lightness: 'lightness',
   Chroma: 'chroma',
@@ -116,13 +119,11 @@ export const PRESETS: Readonly<Record<PalettePreset, Palette>> = {
   Orange: { ...LIGHT, accent: ORANGE, onAccent: oklch(0, 0, 0) },
 }
 
+/** The palette the demo starts with. */
 export const INITIAL_PRESET: PalettePreset = 'Orange'
 
-export const initialContrastDemo: ContrastDemo = {
-  palette: PRESETS[INITIAL_PRESET],
-  swatch: 'OnAccent',
-  preset: Option.some(INITIAL_PRESET),
-}
+/** The color the demo starts editing: the orange button's label. */
+export const INITIAL_SWATCH: Swatch = 'OnAccent'
 
 // TOKENS
 
@@ -145,6 +146,7 @@ export const demoTokens = Token.make(
 
 const { color } = demoTokens
 
+/** Every pair the demo's preview draws, and what it is for. */
 export const DEMO_PAIRS: ReadonlyArray<Pair> = [
   pair('Body text', color.text, color.surface, 'BodyText'),
   pair('Muted text', color.muted, color.surface, 'ContentText'),

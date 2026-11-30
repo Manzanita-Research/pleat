@@ -1,19 +1,18 @@
+import type { Html } from '@effect/ui/html'
 import { Style } from '@pleat/core'
-import { css } from '@pleat/foldkit'
-import type { Html, HtmlBuilder } from 'foldkit/html'
+import { css } from '@pleat/ui'
 
-import { codeBlock } from '../code.ts'
+import { CodeBlock } from '../code.ts'
 import * as Design from '../design.ts'
-import type { Message } from '../message.ts'
 import recipeSource from '../snippet/recipe.ts?raw'
 import serverSource from '../snippet/server.ts?raw'
 import stylesSource from '../snippet/styles.ts?raw'
 import tokensSource from '../snippet/tokens.ts?raw'
 import varSource from '../snippet/var.ts?raw'
 import viewSource from '../snippet/view.ts?raw'
-import { bullets, onThisPage, paragraph, rich, section } from './prose.ts'
+import { Bullets, OnThisPage, Paragraph, Rich, Section } from './prose.ts'
 
-const { color, space } = Design.tokens
+const { space } = Design.tokens
 
 const article = Style.make({
   display: 'flex',
@@ -24,28 +23,25 @@ const article = Style.make({
 
 const intro = Style.merge(
   Design.prose,
-  Style.make({
-    gap: space[4],
-    paddingBlockEnd: space[7],
-    borderBottom: `1px solid ${color.line}`,
-  }),
+  Style.make({ gap: space[4], paddingBlockEnd: space[6] }),
 )
 
-export const pageIntro = <Message>(
-  h: HtmlBuilder<Message>,
+/** A page's header: an eyebrow, the title, and a lede with `Rich` markup. */
+export const PageIntro = <M>(
+  h: Html.H<M>,
   eyebrow: string,
   title: string,
   lede: string,
-): Html =>
-  h.header(
-    [...css(intro)],
-    [
-      h.span([...css(Design.eyebrow)], [eyebrow]),
-      h.h1([...css(Design.display)], [title]),
-      h.p([...css(Design.lede)], rich(h, lede)),
-    ],
-  )
+) =>
+  h.header
+    .pipe(css(intro))
+    .children(
+      h.span.pipe(css(Design.eyebrow)).children(eyebrow),
+      h.h1.pipe(css(Design.display)).children(title),
+      h.p.pipe(css(Design.lede)).children(Rich(h, lede)),
+    )
 
+/** The column every docs page's article lays out in. */
 export const articleStyle = article
 
 const CONTENTS: ReadonlyArray<readonly [id: string, title: string]> = [
@@ -59,93 +55,93 @@ const CONTENTS: ReadonlyArray<readonly [id: string, title: string]> = [
   ['tailwind', 'Alongside Tailwind'],
 ]
 
-export const guideView = (h: HtmlBuilder<Message>): Html =>
-  h.article(
-    [...css(article)],
-    [
-      onThisPage(h, CONTENTS),
-      pageIntro(
+/** The guide: install, tokens, styles, views, recipes, variables, and server rendering. */
+export const GuidePage = <M>(h: Html.H<M>) =>
+  h.article
+    .pipe(css(article))
+    .children(
+      OnThisPage(h, CONTENTS),
+      PageIntro(
         h,
         'Guide',
-        'Style a Foldkit app',
+        'Style an Effect UI app',
         'Install two packages, define tokens, write styles, and use them in views. Server rendering and static generation need one line in the server entry.',
       ),
-      section(h, 'install', 'Install', [
-        codeBlock(h, 'pnpm add @pleat/core @pleat/foldkit'),
-        paragraph(
+      Section(h, 'install', 'Install', [
+        CodeBlock(h, 'pnpm add @pleat/core @pleat/ui'),
+        Paragraph(
           h,
-          '`@pleat/core` has the algebra and depends only on Effect. `@pleat/foldkit` connects it to Foldkit views and to Foldkit’s server rendering. Both expect Effect v4; there is no build plugin to configure.',
+          '`@pleat/core` has the algebra and depends only on Effect. `@pleat/ui` connects it to Effect UI views and to Effect UI’s server rendering. Both expect Effect v4; there is no build plugin to configure.',
         ),
       ]),
-      section(h, 'tokens', 'Tokens and themes', [
-        paragraph(
+      Section(h, 'tokens', 'Tokens and themes', [
+        Paragraph(
           h,
           'Tokens are named custom properties with a kind (`color`, `length`, `fontFamily`…). A theme gives every token a value, checked against its kind. Applying a theme to a selector sets the properties there, so switching themes is an attribute in your view and costs no re-render of styles.',
         ),
-        codeBlock(h, tokensSource, 'tokens.ts'),
-        paragraph(
+        CodeBlock(h, tokensSource, 'tokens.ts'),
+        Paragraph(
           h,
           'Put the theme choice in your Model and render it as `data-theme` on your root element. This site does exactly that with the switch in the header.',
         ),
       ]),
-      section(h, 'styles', 'Styles', [
-        paragraph(
+      Section(h, 'styles', 'Styles', [
+        Paragraph(
           h,
           'A style is a value. `Style.make` takes declarations, `Style.when` adds declarations under a condition, and `Style.merge` applies one style after another. Define styles where the module loads, not inside views: that is when their rules are created.',
         ),
-        codeBlock(h, stylesSource, 'styles.ts'),
-        bullets(h, [
-          'Conditions include `When.hover`, `When.focusVisible`, `When.active`, `When.dark`, `When.minWidth(...)`, `When.container(...)`, and the states `@foldkit/ui` sets: `When.open`, `When.selected`, `When.disabled`, `When.highlighted`, `When.checked`, `When.invalid`.',
+        CodeBlock(h, stylesSource, 'styles.ts'),
+        Bullets(h, [
+          'Conditions include `When.hover`, `When.focusVisible`, `When.active`, `When.dark`, `When.minWidth(...)`, `When.container(...)`, and the states `@effect/ui-kit` sets: `When.open`, `When.selected`, `When.disabled`, `When.highlighted`, `When.checked`, `When.invalid`.',
           'When two conditions hold at once and set the same property, the stronger one wins: environment < ancestors < element state < interaction < disabled and invalid. `When.all(a, b)` outranks both `a` and `b`. The [algebra page](/algebra#conditions) has the full order.',
           'Rules live in the `pleat` cascade layer, so anything you write outside a layer, Tailwind included, wins over Pleat.',
         ]),
       ]),
-      section(h, 'views', 'Use styles in views', [
-        paragraph(
+      Section(h, 'views', 'Use styles in views', [
+        Paragraph(
           h,
-          'Spread `css(...)` into an element’s attributes. It merges every style you pass into one `Class` attribute and every variable binding into one `Style` attribute. Pass everything to one call: Foldkit keeps only the last `Class` an element is given.',
+          'Pipe a builder through `css(...)`. It merges every style you pass into the element’s class and every variable binding into its inline style. Piping twice merges too, with the later style winning, so a view function can return a styled builder and its caller can restyle it.',
         ),
-        codeBlock(h, viewSource, 'save.ts'),
-        paragraph(
+        CodeBlock(h, viewSource, 'save.ts'),
+        Paragraph(
           h,
           '`css` caches its result per style, so a view that renders the same styles again allocates nothing for them. The first time a style is used in a browser, its rules are inserted at their sorted position in a constructed stylesheet.',
         ),
       ]),
-      section(h, 'recipes', 'Variants with recipes', [
-        paragraph(
+      Section(h, 'recipes', 'Variants with recipes', [
+        Paragraph(
           h,
           'A recipe is a finite family of styles. Its variant props are typed by an Effect Schema, so they read like the rest of your Model: capitalized literals, booleans named `is…`. Options named `true` and `false` make a boolean dimension.',
         ),
-        codeBlock(h, recipeSource, 'button.ts'),
-        paragraph(
+        CodeBlock(h, recipeSource, 'button.ts'),
+        Paragraph(
           h,
           'Every option’s style exists before the recipe is first called. Calling it picks one combination and memoizes the merged style, so equal props return the same object. `Recipe.combinations` lists them all, for galleries and tests.',
         ),
       ]),
-      section(h, 'variables', 'Continuous values', [
-        paragraph(
+      Section(h, 'variables', 'Continuous values', [
+        Paragraph(
           h,
           'Values that change continuously with the Model, like a percentage or a drag offset, are not variants. Give them a typed `Var`: rules refer to it statically, and each render binds a value in one inline custom property.',
         ),
-        codeBlock(h, varSource, 'progress.ts'),
+        CodeBlock(h, varSource, 'progress.ts'),
       ]),
-      section(h, 'server', 'Server rendering and static pages', [
-        paragraph(
+      Section(h, 'server', 'Server rendering and static pages', [
+        Paragraph(
           h,
-          'Export Pleat’s `renderDocument` from your server entry in place of Foldkit’s. Each page then carries a `<style data-pleat>` with the rules it uses, and the browser adds others as views use them. Class names are hashes of the declarations, so the server and the client compute the same ones and hydration matches.',
+          'Wrap the `document` function you give Effect UI’s server in Pleat’s `withPleat`. Each page then carries a `<style data-pleat>` with the rules it uses, and the browser adds others as views use them. Class names are hashes of the declarations, so the server and the client compute the same ones and hydration matches.',
         ),
-        codeBlock(h, serverSource, 'entry.server.ts'),
-        paragraph(
+        CodeBlock(h, serverSource, 'entry.server.ts'),
+        Paragraph(
           h,
-          'For a static site, nothing else changes: Foldkit’s prerender calls the same `renderDocument` for every path. This site is built that way and deployed to Cloudflare with Alchemy’s `Cloudflare.Website.StaticSite`.',
+          'For a static site, nothing else changes: Effect UI’s Vite plugin prerenders every path through the same server entry. This site is built that way and deployed to Cloudflare with Alchemy’s `Cloudflare.Website.StaticSite`.',
         ),
       ]),
-      section(h, 'tailwind', 'Alongside Tailwind', [
-        paragraph(
+      Section(h, 'tailwind', 'Alongside Tailwind', [
+        Paragraph(
           h,
-          'Foldkit’s starter uses Tailwind, and you can keep it while you move over. Pass Tailwind classes through `className(...)` in the same `css()` call so the element still gets one `Class` attribute. Unlayered Tailwind utilities win over Pleat’s layered rules, which makes them a safe escape hatch.',
+          'You can keep Tailwind while you move over. Pass its classes through Effect UI’s `.class(...)` and Pleat’s styles through `css(...)` on the same element: Pleat keeps classes it doesn’t own. Unlayered Tailwind utilities win over Pleat’s layered rules, which makes them a safe escape hatch.',
         ),
-        codeBlock(h, "h.div([...css(card, className('prose lg:prose-lg'))], children)"),
+        CodeBlock(h, "h.div.class('prose lg:prose-lg').pipe(css(card)).children(...)"),
       ]),
-    ],
-  )
+    )

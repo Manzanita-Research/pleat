@@ -1,3 +1,3 @@
-// The Foldkit UI test imports the site's design module, which imports font
-// files with Vite's `?url` suffix.
+// `bundle.ts` builds each fixture with Vite, so a fixture may use Vite's client types,
+// such as `import.meta.env` and the `?url` and `?raw` import suffixes.
 /// <reference types="vite/client" />

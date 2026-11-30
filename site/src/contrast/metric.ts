@@ -5,6 +5,7 @@ import {
   Lab,
   OKLCH,
   OKLab,
+  type PlainColorObject,
   XYZ_D50,
   XYZ_D65,
   contrastAPCA,
@@ -15,7 +16,6 @@ import {
   sRGB_Linear,
   to,
   toGamut,
-  type PlainColorObject,
 } from 'colorjs.io/fn'
 import { Option, Schema } from 'effect'
 
@@ -37,6 +37,7 @@ export const UseCase = Schema.Literals([
   'NonText',
   'Decoration',
 ])
+/** What a pair of colors is for. */
 export type UseCase = typeof UseCase.Type
 
 /** How each use case reads in a sentence, for tables and error messages. */

@@ -1,10 +1,10 @@
-import { Style, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
-import type { Html, HtmlBuilder } from 'foldkit/html'
+import type { Html } from '@effect/ui/html'
+import { Style } from '@pleat/core'
+import { css } from '@pleat/ui'
 
 import * as Design from '../design.ts'
-import type { Message } from '../message.ts'
-import { guideRouter, homeRouter } from '../route.ts'
+import { pageHref } from '../route.ts'
+import { Pleats } from './pleat.ts'
 
 const { space } = Design.tokens
 
@@ -15,20 +15,17 @@ const notFound = Style.make({
   flexDirection: 'column',
   alignItems: 'center',
   gap: space[5],
-  maxWidth: '36rem',
+  maxWidth: '40rem',
   marginInline: 'auto',
   textAlign: 'center',
 })
 
-const folds = Style.merge(
-  Design.pleatBand,
-  Style.make({ width: 'min(100%, 22rem)', height: '5.5rem' }),
-).pipe(Style.when(When.all(When.canHover, When.hover), { backgroundSize: '40% 100%' }))
+const folds = Style.make({ width: 'min(100%, 28rem)' })
 
 const lede = Style.merge(Design.lede, Style.make({ marginInline: 'auto' }))
 
 const actions = Style.merge(
-  Design.row(space[3]),
+  Design.row(space[4]),
   Style.make({ justifyContent: 'center' }),
 )
 
@@ -36,23 +33,21 @@ const actions = Style.merge(
 
 // NOTE: one prerendered 404.html answers every missing path, so the page
 // must not depend on the path or hydration would disagree with it.
-export const notFoundView = (h: HtmlBuilder<Message>): Html =>
-  h.article(
-    [...css(notFound)],
-    [
-      h.div([h.AriaHidden(true), ...css(folds)]),
-      h.span([...css(Design.eyebrow)], ['404 · Not found']),
-      h.h1([...css(Design.display)], ['Nothing is folded here']),
-      h.p([...css(lede)], ['There is no page at this address. It may have moved.']),
-      h.div(
-        [...css(actions)],
-        [
-          h.a(
-            [h.Href(homeRouter()), ...css(Design.button({ tone: 'Primary' }))],
-            ['Go home'],
-          ),
-          h.a([h.Href(guideRouter()), ...css(Design.button({}))], ['Read the guide']),
-        ],
-      ),
-    ],
+/** The page for any path that isn't a docs page. It is served with status 404. */
+export const NotFoundPage = <M>(h: Html.H<M>) =>
+  h.article.pipe(css(notFound)).children(
+    h.div.pipe(css(folds)).children(Pleats(h, 'Small')),
+    h.span.pipe(css(Design.eyebrow)).children('404 · Not found'),
+    h.h1.pipe(css(Design.display)).children('Nothing is folded here'),
+    h.p.pipe(css(lede)).children('There is no page at this address. It may have moved.'),
+    h.div.pipe(css(actions)).children(
+      h.a
+        .attr('href', pageHref('Home'))
+        .pipe(css(Design.button({ tone: 'Primary' })))
+        .children('Go home'),
+      h.a
+        .attr('href', pageHref('Guide'))
+        .pipe(css(Design.link))
+        .children('Read the guide'),
+    ),
   )

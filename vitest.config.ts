@@ -12,7 +12,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          include: ['packages/*/test/**/*.test.ts', 'site/test/**/*.test.ts'],
+          include: [
+            'packages/*/test/**/*.test.ts',
+            'site/src/**/*.test.ts',
+            'site/test/**/*.test.ts',
+          ],
           environment: 'node',
         },
       },
@@ -20,6 +24,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'browser',
+          maxWorkers: 1,
           include: ['test/browser/**/*.test.ts'],
           environment: 'node',
           testTimeout: 180_000,

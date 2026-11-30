@@ -1,19 +1,24 @@
-import { Recipe, Style, Theme, Var, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
-import { Cause, Effect, Exit, Option } from 'effect'
-import type { Html, HtmlBuilder } from 'foldkit/html'
+import { Cause, Effect, Exit, Option, Schema } from 'effect'
 
-import { codeBlock } from '../code.ts'
-import { check, failures, type Pair, type Verdict, score } from '../contrast/check.ts'
+import { UiSchema } from '@effect/ui'
+import { Html } from '@effect/ui/html'
+import { Recipe, Style, Theme, Var, When } from '@pleat/core'
+import { css } from '@pleat/ui'
+
+import { CodeBlock } from '../code.ts'
+import { type Pair, type Verdict, check, failures, score } from '../contrast/check.ts'
 import {
   CHANNEL_KEY,
   CHANNEL_RANGE,
-  type Channel,
+  Channel,
   DEMO_PAIRS,
-  type Palette,
-  type PalettePreset,
+  INITIAL_PRESET,
+  INITIAL_SWATCH,
+  PRESETS,
+  Palette,
+  PalettePreset,
   SWATCH_KEY,
-  type Swatch,
+  Swatch,
   decodeDemoTheme,
   demoTokens,
   oklchCss,
@@ -30,12 +35,11 @@ import {
 } from '../contrast/metric.ts'
 import { SITE_PAIRS, SITE_THEMES } from '../contrast/site.ts'
 import * as Design from '../design.ts'
-import { Message, type Model } from '../message.ts'
 import decodeSource from '../snippet/contrastDecode.ts?raw'
 import pairsSource from '../snippet/contrastPairs.ts?raw'
 import testSource from '../snippet/contrastTest.ts?raw'
-import { articleStyle, pageIntro } from './guide.ts'
-import { bullets, paragraph, section } from './prose.ts'
+import { PageIntro, articleStyle } from './guide.ts'
+import { Bullets, Paragraph, Section } from './prose.ts'
 
 const { color, font, radius, space, text } = Design.tokens
 
@@ -220,7 +224,7 @@ const preview = Style.make({
 })
 
 const previewTitle = Style.make({
-  fontFamily: font.serif,
+  fontFamily: font.sans,
   fontSize: text.xl,
   fontWeight: 600,
   lineHeight: 1.2,
@@ -359,43 +363,39 @@ const decodeText = Style.make({
 
 // PIECES
 
-const verdictView = <Message>(h: HtmlBuilder<Message>, verdict: Verdict): Html =>
-  h.span([...css(verdictBadge({ verdict }))], [VERDICT_LABEL[verdict]])
+const VerdictView = <M>(h: Html.H<M>, verdict: Verdict) =>
+  h.span.pipe(css(verdictBadge({ verdict }))).children(VERDICT_LABEL[verdict])
 
-const scoreView = <Message>(
-  h: HtmlBuilder<Message>,
+const ScoreView = <M>(
+  h: Html.H<M>,
   metric: Metric,
   measured: Option.Option<number>,
   verdict: Verdict,
-): Html =>
-  h.span(
-    [...css(scoreCell)],
-    [
+) =>
+  h.span
+    .pipe(css(scoreCell))
+    .children(
       Option.match(measured, { onNone: () => '–', onSome: metric.format }),
-      verdictView(h, verdict),
-    ],
-  )
+      VerdictView(h, verdict),
+    )
 
 const targetText = (metric: Metric, useCase: UseCase): string => {
   const target = metric.target(useCase)
   return target === undefined ? 'none' : metric.format(target)
 }
 
-const sample = <Message>(
-  h: HtmlBuilder<Message>,
+const Sample = <M>(
+  h: Html.H<M>,
   foreground: Option.Option<string>,
   background: Option.Option<string>,
-): Html =>
+) =>
   Option.match(Option.all([foreground, background]), {
-    onNone: () => h.span([...css(sampleChip)], ['?']),
+    onNone: () => h.span.pipe(css(sampleChip)).children('?'),
     onSome: ([textValue, backgroundValue]) =>
-      h.span(
-        [
-          h.AriaHidden(true),
-          ...css(sampleChip, ...sampleColors(textValue, backgroundValue)),
-        ],
-        ['Aa'],
-      ),
+      h.span
+        .attr('aria-hidden', 'true')
+        .pipe(css(sampleChip, ...sampleColors(textValue, backgroundValue)))
+        .children('Aa'),
   })
 
 // TARGETS
@@ -412,51 +412,36 @@ const USE_CASES: ReadonlyArray<readonly [UseCase, string]> = [
   ['Decoration', 'Dividers and other shapes that only need to be seen.'],
 ]
 
-const targetsTable = <Message>(h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [...css(tableFrame)],
-    [
-      h.table(
-        [...css(table)],
-        [
-          h.thead(
-            [],
-            [
-              h.tr(
-                [],
-                ['Use case', 'APCA', 'WCAG 2'].map(heading =>
-                  h.th([h.Scope('col'), ...css(headerCell, wideCells)], [heading]),
-                ),
-              ),
-            ],
+const TargetsTable = <M>(h: Html.H<M>) =>
+  h.div.pipe(css(tableFrame)).children(
+    h.table.pipe(css(table)).children(
+      h.thead(
+        h.tr(
+          ['Use case', 'APCA', 'WCAG 2'].map(heading =>
+            h.th.attr('scope', 'col').pipe(css(headerCell, wideCells)).children(heading),
           ),
-          h.tbody(
-            [],
-            USE_CASES.map(([useCase, examples]) =>
-              h.tr(
-                [],
-                [
-                  h.th(
-                    [h.Scope('row'), ...css(cell, wideCells)],
-                    [
-                      h.span(
-                        [...css(rowHeading)],
-                        [
-                          capitalized(USE_CASE_LABEL[useCase]),
-                          h.span([...css(rowNote)], [examples]),
-                        ],
-                      ),
-                    ],
-                  ),
-                  h.td([...css(cell, wideCells, nowrap)], [targetText(apca, useCase)]),
-                  h.td([...css(cell, wideCells, nowrap)], [targetText(wcag2, useCase)]),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
-    ],
+      h.tbody(
+        USE_CASES.map(([useCase, examples]) =>
+          h.tr(
+            h.th
+              .attr('scope', 'row')
+              .pipe(css(cell, wideCells))
+              .children(
+                h.span
+                  .pipe(css(rowHeading))
+                  .children(
+                    capitalized(USE_CASE_LABEL[useCase]),
+                    h.span.pipe(css(rowNote)).children(examples),
+                  ),
+              ),
+            h.td.pipe(css(cell, wideCells, nowrap)).children(targetText(apca, useCase)),
+            h.td.pipe(css(cell, wideCells, nowrap)).children(targetText(wcag2, useCase)),
+          ),
+        ),
+      ),
+    ),
   )
 
 // ORANGE
@@ -470,106 +455,80 @@ const ORANGE_LABELS: ReadonlyArray<readonly [name: string, css: string]> = [
   ['White', 'oklch(100% 0 0)'],
 ]
 
-const orangeView = <Message>(h: HtmlBuilder<Message>): Html =>
-  h.figure(
-    [...css(orangeFigure)],
+const OrangeView = <M>(h: Html.H<M>) =>
+  h.figure.pipe(css(orangeFigure)).children(
     ORANGE_LABELS.map(([name, foreground]) =>
-      h.div(
-        [...css(column)],
-        [
-          h.div(
-            [...css(orangeSample, ...sampleColors(foreground, ORANGE_CSS))],
-            [`${name} on orange`],
-          ),
-          h.dl(
-            [...css(scoreList)],
-            [apca, wcag2].flatMap(metric => {
-              const scored = score(foreground, ORANGE_CSS, 'ContentText', metric)
-              return [
-                h.dt([...css(scoreTerm)], [metric.name]),
-                h.dd(
-                  [...css(scoreValue)],
-                  [scoreView(h, metric, scored.score, scored.verdict)],
-                ),
-              ]
-            }),
-          ),
-        ],
+      h.div.pipe(css(column)).children(
+        h.div
+          .pipe(css(orangeSample, ...sampleColors(foreground, ORANGE_CSS)))
+          .children(`${name} on orange`),
+        h.dl.pipe(css(scoreList)).children(
+          [apca, wcag2].flatMap(metric => {
+            const scored = score(foreground, ORANGE_CSS, 'ContentText', metric)
+            return [
+              h.dt.pipe(css(scoreTerm)).children(metric.name),
+              h.dd
+                .pipe(css(scoreValue))
+                .children(ScoreView(h, metric, scored.score, scored.verdict)),
+            ]
+          }),
+        ),
       ),
     ),
   )
 
 // SITE THEMES
 
-const siteTable = <Message>(
-  h: HtmlBuilder<Message>,
+const SiteTable = <M>(
+  h: Html.H<M>,
   themeName: string,
   pairs: ReadonlyArray<Pair>,
   theme: Theme.Theme,
-): Html => {
+) => {
   const apcaResults = check(theme, pairs, apca)
   const wcagResults = check(theme, pairs, wcag2)
-  return h.div(
-    [...css(tableFrame)],
-    [
-      h.table(
-        [...css(table)],
-        [
-          h.caption([...css(tableCaption)], [`${themeName} theme`]),
-          h.thead(
-            [],
-            [
-              h.tr(
-                [],
-                ['Pair', 'APCA', 'WCAG 2'].map(heading =>
-                  h.th([h.Scope('col'), ...css(headerCell, wideCells)], [heading]),
-                ),
-              ),
-            ],
+  return h.div.pipe(css(tableFrame)).children(
+    h.table.pipe(css(table)).children(
+      h.caption.pipe(css(tableCaption)).children(`${themeName} theme`),
+      h.thead(
+        h.tr(
+          ['Pair', 'APCA', 'WCAG 2'].map(heading =>
+            h.th.attr('scope', 'col').pipe(css(headerCell, wideCells)).children(heading),
           ),
-          h.tbody(
-            [],
-            apcaResults.map((result, index) => {
-              const wcag = wcagResults[index] ?? result
-              return h.tr(
-                [],
-                [
-                  h.th(
-                    [h.Scope('row'), ...css(cell, wideCells)],
-                    [
-                      h.span(
-                        [...css(pairCell)],
-                        [
-                          sample(h, result.text, result.background),
-                          h.span(
-                            [...css(rowHeading)],
-                            [
-                              result.pair.name,
-                              h.span(
-                                [...css(rowNote)],
-                                [capitalized(USE_CASE_LABEL[result.pair.useCase])],
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  h.td(
-                    [...css(cell, wideCells)],
-                    [scoreView(h, apca, result.score, result.verdict)],
-                  ),
-                  h.td(
-                    [...css(cell, wideCells)],
-                    [scoreView(h, wcag2, wcag.score, wcag.verdict)],
-                  ),
-                ],
-              )
-            }),
-          ),
-        ],
+        ),
       ),
-    ],
+      h.tbody(
+        apcaResults.map((result, index) => {
+          const wcag = wcagResults[index] ?? result
+          return h.tr(
+            h.th
+              .attr('scope', 'row')
+              .pipe(css(cell, wideCells))
+              .children(
+                h.span
+                  .pipe(css(pairCell))
+                  .children(
+                    Sample(h, result.text, result.background),
+                    h.span
+                      .pipe(css(rowHeading))
+                      .children(
+                        result.pair.name,
+                        h.span
+                          .pipe(css(rowNote))
+                          .children(capitalized(USE_CASE_LABEL[result.pair.useCase])),
+                      ),
+                  ),
+              ),
+            h.td
+              .pipe(css(cell, wideCells))
+              .children(ScoreView(h, apca, result.score, result.verdict)),
+            h.td
+              .pipe(css(cell, wideCells))
+              .children(ScoreView(h, wcag2, wcag.score, wcag.verdict)),
+          )
+        }),
+      ),
+    ),
   )
 }
 
@@ -581,6 +540,31 @@ const siteSummary = (): string =>
     ([name, theme]) =>
       `In the ${name.toLowerCase()} theme, ${countFailures(apca, theme)} of ${SITE_PAIRS.length} pairs miss their APCA target and ${countFailures(wcag2, theme)} miss their WCAG 2 target.`,
   ).join(' ')
+
+// MODEL
+
+/** The contrast page's state: the palette in the demo, the color its sliders edit, and the
+ *  preset the palette came from, if it is still unedited. */
+export const ContrastModel = Schema.Struct({
+  palette: Palette,
+  swatch: Swatch,
+  preset: Schema.Option(PalettePreset),
+})
+/** The contrast page's state. */
+export type ContrastModel = typeof ContrastModel.Type
+
+// MESSAGE
+
+/** What a reader does on the contrast page. */
+export const ContrastMessage = UiSchema.TaggedEnum({
+  ClickedPalettePreset: { preset: PalettePreset },
+  SelectedSwatch: { swatch: Swatch },
+  UpdatedChannel: { channel: Channel, value: Schema.Number },
+})
+/** What a reader does on the contrast page. */
+export type ContrastMessage = typeof ContrastMessage.Type
+
+type H = Html.H<ContrastMessage>
 
 // DEMO
 
@@ -614,204 +598,176 @@ const formatChannel = (channel: Channel, value: number): string =>
       ? value.toFixed(3)
       : `${Math.round(value)}°`
 
-const previewView = (palette: Palette, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [
-      h.Role('group'),
-      h.AriaLabel('Preview of the palette'),
-      ...css(preview, ...Theme.bindings(paletteTheme(palette))),
-    ],
-    [
-      h.span([...css(previewTitle)], ['Weekly report']),
+const PreviewView = <M>(h: Html.H<M>, palette: Palette) =>
+  h.div
+    .attr('role', 'group')
+    .attr('aria-label', 'Preview of the palette')
+    .pipe(css(preview, ...Theme.bindings(paletteTheme(palette))))
+    .children(
+      h.span.pipe(css(previewTitle)).children('Weekly report'),
       h.span(
-        [],
-        [
-          'Signups rose 12% after the new onboarding shipped. Most of the gain came from people who started on a phone.',
-        ],
+        'Signups rose 12% after the new onboarding shipped. Most of the gain came from people who started on a phone.',
       ),
-      h.span([...css(previewMuted)], ['Updated two hours ago']),
-      h.span([...css(previewLink)], ['See every report']),
-      h.div(
-        [...css(previewActions)],
-        [
-          h.input([
-            h.Type('search'),
-            h.Placeholder('Search reports'),
-            h.AriaLabel('Search reports'),
-            ...css(previewInput),
-          ]),
-          h.span([...css(previewButton)], ['Share']),
-        ],
-      ),
-    ],
-  )
+      h.span.pipe(css(previewMuted)).children('Updated two hours ago'),
+      h.span.pipe(css(previewLink)).children('See every report'),
+      h.div
+        .pipe(css(previewActions))
+        .children(
+          h.input
+            .attr('type', 'search')
+            .attr('placeholder', 'Search reports')
+            .attr('aria-label', 'Search reports')
+            .pipe(css(previewInput)),
+          h.span.pipe(css(previewButton)).children('Share'),
+        ),
+    )
 
-const editorView = (model: Model, h: HtmlBuilder<Message>): Html => {
-  const { palette, swatch, preset } = model.contrast
+const EditorView = (h: H, model: ContrastModel) => {
+  const { palette, swatch, preset } = model
   const selected = palette[SWATCH_KEY[swatch]]
   const selectedCss = oklchCss(selected)
-  return h.div(
-    [...css(column)],
-    [
-      h.div(
-        [h.Role('group'), h.AriaLabel('Starting palette'), ...css(Design.row(space[2]))],
+  return h.div.pipe(css(column)).children(
+    h.div
+      .attr('role', 'group')
+      .attr('aria-label', 'Starting palette')
+      .pipe(css(Design.row(space[2])))
+      .children(
         PALETTE_PRESETS.map(([option, title]) =>
-          h.button(
-            [
-              h.Type('button'),
-              h.AriaPressed(Option.contains(preset, option) ? 'true' : 'false'),
-              h.OnClick(Message.ClickedPalettePreset({ preset: option })),
-              ...css(
-                Design.button({ size: 'Small', tone: 'Quiet' }),
-                Design.segmentButton,
-              ),
-            ],
-            [title],
-          ),
+          h.button
+            .attr('type', 'button')
+            .attr('aria-pressed', Option.contains(preset, option) ? 'true' : 'false')
+            .on('click', ContrastMessage.ClickedPalettePreset({ preset: option }))
+            .pipe(
+              css(Design.button({ size: 'Small', tone: 'Quiet' }), Design.segmentButton),
+            )
+            .children(title),
         ),
       ),
-      previewView(palette, h),
-      h.div(
-        [h.Role('group'), h.AriaLabel('Color to edit'), ...css(Design.row(space[1]))],
+    PreviewView(h, palette),
+    h.div
+      .attr('role', 'group')
+      .attr('aria-label', 'Color to edit')
+      .pipe(css(Design.row(space[1])))
+      .children(
         SWATCHES.map(([option, title]) =>
-          h.button(
-            [
-              h.Type('button'),
-              h.AriaPressed(option === swatch ? 'true' : 'false'),
-              h.OnClick(Message.PickedSwatch({ swatch: option })),
-              ...css(swatchButton),
-            ],
-            [
-              h.span(
-                [
-                  h.AriaHidden(true),
-                  ...css(
+          h.button
+            .attr('type', 'button')
+            .attr('aria-pressed', option === swatch ? 'true' : 'false')
+            .on('click', ContrastMessage.SelectedSwatch({ swatch: option }))
+            .pipe(css(swatchButton))
+            .children(
+              h.span
+                .attr('aria-hidden', 'true')
+                .pipe(
+                  css(
                     swatchDot,
                     Var.bind(sampleBackground, oklchCss(palette[SWATCH_KEY[option]])),
                   ),
-                ],
-                [],
-              ),
+                ),
               title,
-            ],
-          ),
+            ),
         ),
       ),
-      h.div(
-        [...css(sliders)],
-        CHANNELS.map(([channel, title]) => {
-          const { min, max, step } = CHANNEL_RANGE[channel]
-          const value = selected[CHANNEL_KEY[channel]]
-          return h.label(
-            [...css(slider)],
-            [
-              h.span([], [title]),
-              h.input([
-                h.Type('range'),
-                h.Min(String(min)),
-                h.Max(String(max)),
-                h.Step(String(step)),
-                h.Value(String(value)),
-                h.OnInput(raw => Message.ChangedChannel({ channel, value: Number(raw) })),
-                ...css(range),
-              ]),
-              h.span([...css(sliderValue)], [formatChannel(channel, value)]),
-            ],
-          )
-        }),
+    h.div.pipe(css(sliders)).children(
+      CHANNELS.map(([channel, title]) => {
+        const { min, max, step } = CHANNEL_RANGE[channel]
+        const value = selected[CHANNEL_KEY[channel]]
+        return h.label.pipe(css(slider)).children(
+          h.span(title),
+          h.input
+            .attr('type', 'range')
+            .attr('min', String(min))
+            .attr('max', String(max))
+            .attr('step', String(step))
+            .value(String(value))
+            .on('input', ({ value: raw }) =>
+              ContrastMessage.UpdatedChannel({ channel, value: Number(raw) }),
+            )
+            .pipe(css(range)),
+          h.span.pipe(css(sliderValue)).children(formatChannel(channel, value)),
+        )
+      }),
+    ),
+    h.span
+      .pipe(css(cssValue))
+      .children(
+        selectedCss,
+        !isInSrgb(selectedCss) &&
+          ' is outside sRGB. Both metrics score the color the CSS gamut-mapping algorithm maps it to.',
       ),
-      h.span(
-        [...css(cssValue)],
-        [
-          selectedCss,
-          isInSrgb(selectedCss)
-            ? ''
-            : ' is outside sRGB. Both metrics score the color the CSS gamut-mapping algorithm maps it to.',
-        ],
-      ),
-    ],
   )
 }
 
-const resultsView = (palette: Palette, h: HtmlBuilder<Message>): Html => {
+const DecodeView = <M>(h: Html.H<M>, palette: Palette) => {
+  const exit = Effect.runSyncExit(decodeDemoTheme(paletteValues(palette)))
+  const isAccepted = Exit.isSuccess(exit)
+  return h.div.pipe(css(decodeBox({ isAccepted }))).children(
+    h.span
+      .pipe(css(label))
+      .children(
+        isAccepted
+          ? 'Theme.decode accepts these values'
+          : 'Theme.decode rejects these values',
+      ),
+    h.pre.pipe(css(decodeText)).children(
+      Exit.match(exit, {
+        onSuccess: () => JSON.stringify(paletteValues(palette).color, null, 2),
+        onFailure: cause => {
+          const error = Cause.squash(cause)
+          return error instanceof Error ? error.message : String(error)
+        },
+      }),
+    ),
+  )
+}
+
+const ResultsView = <M>(h: Html.H<M>, palette: Palette) => {
   const theme = paletteTheme(palette)
   const apcaResults = check(theme, DEMO_PAIRS, apca)
   const wcagResults = check(theme, DEMO_PAIRS, wcag2)
-  return h.div(
-    [h.AriaLive('polite'), ...css(column)],
-    [
-      h.span([...css(label)], ['Every pair, scored as you edit']),
+  return h.div
+    .attr('aria-live', 'polite')
+    .pipe(css(column))
+    .children(
+      h.span.pipe(css(label)).children('Every pair, scored as you edit'),
       h.div(
-        [],
         apcaResults.map((result, index) => {
           const wcag = wcagResults[index] ?? result
-          return h.div(
-            [...css(resultRow)],
-            [
-              sample(h, result.text, result.background),
+          return h.div
+            .attr('data-pair', result.pair.name)
+            .pipe(css(resultRow))
+            .children(
+              Sample(h, result.text, result.background),
               h.span(
-                [],
-                [
-                  h.span([...css(resultName)], [result.pair.name]),
-                  h.span(
-                    [...css(Design.muted, Design.small)],
-                    [
-                      ` · ${USE_CASE_LABEL[result.pair.useCase]}, ${targetText(apca, result.pair.useCase)} or ${targetText(wcag2, result.pair.useCase)}`,
-                    ],
+                h.span.pipe(css(resultName)).children(result.pair.name),
+                h.span
+                  .pipe(css(Design.muted, Design.small))
+                  .children(
+                    ` · ${USE_CASE_LABEL[result.pair.useCase]}, ${targetText(apca, result.pair.useCase)} or ${targetText(wcag2, result.pair.useCase)}`,
                   ),
-                ],
               ),
-              h.span(
-                [...css(resultScores)],
-                [
-                  h.span([], ['APCA ', scoreView(h, apca, result.score, result.verdict)]),
-                  h.span([], ['WCAG 2 ', scoreView(h, wcag2, wcag.score, wcag.verdict)]),
-                ],
-              ),
-            ],
-          )
+              h.span
+                .pipe(css(resultScores))
+                .children(
+                  h.span
+                    .attr('data-metric', 'APCA')
+                    .children('APCA ', ScoreView(h, apca, result.score, result.verdict)),
+                  h.span
+                    .attr('data-metric', 'WCAG 2')
+                    .children('WCAG 2 ', ScoreView(h, wcag2, wcag.score, wcag.verdict)),
+                ),
+            )
         }),
       ),
-      decodeView(palette, h),
-    ],
-  )
+      DecodeView(h, palette),
+    )
 }
 
-const decodeView = (palette: Palette, h: HtmlBuilder<Message>): Html => {
-  const exit = Effect.runSyncExit(decodeDemoTheme(paletteValues(palette)))
-  const isAccepted = Exit.isSuccess(exit)
-  return h.div(
-    [...css(decodeBox({ isAccepted }))],
-    [
-      h.span(
-        [...css(label)],
-        [
-          isAccepted
-            ? 'Theme.decode accepts these values'
-            : 'Theme.decode rejects these values',
-        ],
-      ),
-      h.pre(
-        [...css(decodeText)],
-        [
-          Exit.match(exit, {
-            onSuccess: () => JSON.stringify(paletteValues(palette).color, null, 2),
-            onFailure: cause => {
-              const error = Cause.squash(cause)
-              return error instanceof Error ? error.message : String(error)
-            },
-          }),
-        ],
-      ),
-    ],
-  )
-}
-
-const workbenchView = (model: Model, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [...css(workbench)],
-    [editorView(model, h), resultsView(model.contrast.palette, h)],
-  )
+const Workbench = (h: H, model: ContrastModel) =>
+  h.div
+    .attr('data-demo', 'contrast')
+    .pipe(css(workbench))
+    .children(EditorView(h, model), ResultsView(h, model.palette))
 
 // LINKS
 
@@ -822,88 +778,116 @@ const WCAG3_URL = 'https://www.w3.org/TR/wcag-3.0/'
 
 // VIEW
 
-export const contrastView = (model: Model, h: HtmlBuilder<Message>): Html =>
-  h.article(
-    [...css(articleStyle)],
-    [
-      pageIntro(
-        h,
-        'Contrast',
-        'Check contrast before anyone reads it',
-        'Contrast belongs to a theme, not to a page. Say which tokens are drawn on which, give each pair a target, and check every pair in every theme: in a test, and whenever a theme arrives from outside the program.',
-      ),
-      section(h, 'apca', 'Two ways to measure', [
-        paragraph(
+/** The contrast page: APCA and WCAG 2 targets, the site's own pairs checked in both themes,
+ *  and a palette editor that scores and decodes as a reader edits. */
+export const ContrastPage = Html.component({
+  name: 'ContrastPage',
+  model: ContrastModel,
+  message: ContrastMessage,
+}).make({
+  init: () => ({
+    palette: PRESETS[INITIAL_PRESET],
+    swatch: INITIAL_SWATCH,
+    preset: Option.some(INITIAL_PRESET),
+  }),
+  update: {
+    ClickedPalettePreset: ($, { preset }) =>
+      $.evolve({ palette: PRESETS[preset], preset: Option.some(preset) }),
+    SelectedSwatch: ($, { swatch }) => $.evolve({ swatch }),
+    UpdatedChannel: ($, { channel, value }) => {
+      const key = SWATCH_KEY[$.model.swatch]
+      return $.evolve({
+        palette: palette => ({
+          ...palette,
+          [key]: { ...palette[key], [CHANNEL_KEY[channel]]: value },
+        }),
+        preset: Option.none(),
+      })
+    },
+  },
+  view: (h, model) =>
+    h.article
+      .pipe(css(articleStyle))
+      .children(
+        PageIntro(
           h,
-          'The WCAG 2 contrast ratio compares the luminance of two colors. It gives the same answer whichever color is the text, and it ignores how large and heavy the text is. It also overstates the contrast of dark colors, so dark themes pass that readers find dim.',
+          'Contrast',
+          'Check contrast before anyone reads it',
+          'Contrast belongs to a theme, not to a page. Say which tokens are drawn on which, give each pair a target, and check every pair in every theme: in a test, and whenever a theme arrives from outside the program.',
         ),
-        paragraph(
-          h,
-          `APCA, the Accessible Perceptual Contrast Algorithm by Andrew Somers of [Myndex](${MYNDEX_URL}), models how bright text reads against its background. It reports a lightness contrast, Lc: positive for dark text on a light background, negative for light on dark. Its targets depend on what the text is for. Juan Ruitiña’s [introduction](${ARTICLE_URL}) is a good place to start.`,
-        ),
-        paragraph(
-          h,
-          `This page uses APCA 0.0.98G, computed with [Color.js](${COLORJS_URL}). APCA is still evolving and its levels are guidance, not a standard. It isn’t part of WCAG: the [current WCAG 3 draft](${WCAG3_URL}) leaves the contrast method to be determined. So every check here can use either metric, and the site’s default is one line.`,
-        ),
-      ]),
-      h.div([...css(wide)], [targetsTable(h)]),
-      section(h, 'orange', 'The orange button', [
-        paragraph(
-          h,
-          'The two metrics disagree most on saturated mid-tones. On #ff6600, WCAG 2 prefers black text by a wide margin, and white fails even the 3:1 large-text minimum. APCA scores white higher, which matches what readers report.',
-        ),
-      ]),
-      h.div([...css(wide)], [orangeView(h)]),
-      section(h, 'pairs', 'Declare the pairs', [
-        paragraph(
-          h,
-          'A pair names a text token, the background token it’s drawn on, and a use case. `check` looks each token up with `Theme.resolve`, which follows aliases across nested scopes the way CSS does, maps the colors into sRGB, and scores them. Colors in `oklch(...)` or any other CSS color syntax work.',
-        ),
-        codeBlock(h, pairsSource, 'contrast.ts'),
-        paragraph(
-          h,
-          'The checker only needs tokens and themes, so it works with whatever token layers a design system has. The [theming page](/theming)’s design system lists its pairs in `contrastPairs`, and a test checks them in both brands and all three modes, with a brand’s palette and a mode’s aliases as two scopes. The checker sits beside Pleat rather than inside it: the metric is a value you pass, and the default lives in the site’s code.',
-        ),
-      ]),
-      section(h, 'site', 'This site’s themes', [
-        paragraph(
-          h,
-          'Here is every pair this site declares, checked in both themes when the page is built. A unit test runs the same check, so a palette change that breaks a pair fails in CI. When a failure is accepted for now, the test lists it, and fixing it means taking it off the list.',
-        ),
-        paragraph(h, siteSummary()),
-      ]),
-      h.div(
-        [...css(wide)],
-        SITE_THEMES.map(([name, theme]) => siteTable(h, name, SITE_PAIRS, theme)),
-      ),
-      section(h, 'try', 'Try it', [
-        paragraph(
-          h,
-          'Pick a color and move its sliders. Each pair is scored by both metrics as you edit, and the palette is decoded as a theme at the same time. The orange palette starts with black on the button, as WCAG 2 would choose. Set on accent’s lightness to 100% and compare.',
-        ),
-      ]),
-      h.div([], [workbenchView(model, h)]),
-      section(h, 'decode', 'Reject a theme that fails', [
-        paragraph(
-          h,
-          '`Theme.decode` already rejects a theme from outside the program, such as a language model’s structured output, when a value isn’t a valid color or length. Its `checks` option takes rules about the whole theme, and contrast is one of them: `meetsContrast(pairs)` scores the built theme, so a palette with unreadable text fails the same way, with the failure at the token that caused it.',
-        ),
-        codeBlock(h, decodeSource, 'decode.ts'),
-      ]),
-      section(h, 'test', 'Keep it checked', [
-        paragraph(
-          h,
-          'A unit test runs the same check on your real themes, so a palette change that breaks a pair fails in CI rather than in front of a reader.',
-        ),
-        codeBlock(h, testSource, 'contrast.test.ts'),
-      ]),
-      section(h, 'limits', 'What it doesn’t check', [
-        bullets(h, [
-          'Translucent colors and values the browser resolves later, like `color-mix()` and relative colors, score as Unknown, which fails. Their contrast depends on what is behind them.',
-          'Colors outside sRGB are mapped into it with the CSS gamut-mapping algorithm first. On a wide-gamut display the browser may show more saturated colors than were scored.',
-          'Use cases stand in for APCA’s font size and weight tables. Body text set small or thin needs more than the use case asks for.',
-          'A passing score isn’t proof of readability. Contrast is one input, next to type size, spacing, and testing with readers.',
+        Section(h, 'apca', 'Two ways to measure', [
+          Paragraph(
+            h,
+            'The WCAG 2 contrast ratio compares the luminance of two colors. It gives the same answer whichever color is the text, and it ignores how large and heavy the text is. It also overstates the contrast of dark colors, so dark themes pass that readers find dim.',
+          ),
+          Paragraph(
+            h,
+            `APCA, the Accessible Perceptual Contrast Algorithm by Andrew Somers of [Myndex](${MYNDEX_URL}), models how bright text reads against its background. It reports a lightness contrast, Lc: positive for dark text on a light background, negative for light on dark. Its targets depend on what the text is for. Juan Ruitiña’s [introduction](${ARTICLE_URL}) is a good place to start.`,
+          ),
+          Paragraph(
+            h,
+            `This page uses APCA 0.0.98G, computed with [Color.js](${COLORJS_URL}). APCA is still evolving and its levels are guidance, not a standard. It isn’t part of WCAG: the [current WCAG 3 draft](${WCAG3_URL}) leaves the contrast method to be determined. So every check here can use either metric, and the site’s default is one line.`,
+          ),
         ]),
-      ]),
-    ],
-  )
+        h.div.pipe(css(wide)).children(TargetsTable(h)),
+        Section(h, 'orange', 'The orange button', [
+          Paragraph(
+            h,
+            'The two metrics disagree most on saturated mid-tones. On #ff6600, WCAG 2 prefers black text by a wide margin, and white fails even the 3:1 large-text minimum. APCA scores white higher, which matches what readers report.',
+          ),
+        ]),
+        h.div.pipe(css(wide)).children(OrangeView(h)),
+        Section(h, 'pairs', 'Declare the pairs', [
+          Paragraph(
+            h,
+            'A pair names a text token, the background token it’s drawn on, and a use case. `check` looks each token up with `Theme.resolve`, which follows aliases across nested scopes the way CSS does, maps the colors into sRGB, and scores them. Colors in `oklch(...)` or any other CSS color syntax work.',
+          ),
+          CodeBlock(h, pairsSource, 'contrast.ts'),
+          Paragraph(
+            h,
+            'The checker only needs tokens and themes, so it works with whatever token layers a design system has. The [theming page](/theming)’s design system lists its pairs in `contrastPairs`, and a test checks them in both brands and all three modes, with a brand’s palette and a mode’s aliases as two scopes. The checker sits beside Pleat rather than inside it: the metric is a value you pass, and the default lives in the site’s code.',
+          ),
+        ]),
+        Section(h, 'site', 'This site’s themes', [
+          Paragraph(
+            h,
+            'Here is every pair this site declares, checked in both themes when the page is built. A unit test runs the same check, so a palette change that breaks a pair fails in CI. When a failure is accepted for now, the test lists it, and fixing it means taking it off the list.',
+          ),
+          Paragraph(h, siteSummary()),
+        ]),
+        h.div
+          .pipe(css(wide))
+          .children(
+            SITE_THEMES.map(([name, theme]) => SiteTable(h, name, SITE_PAIRS, theme)),
+          ),
+        Section(h, 'try', 'Try it', [
+          Paragraph(
+            h,
+            'Pick a color and move its sliders. Each pair is scored by both metrics as you edit, and the palette is decoded as a theme at the same time. The orange palette starts with black on the button, as WCAG 2 would choose. Set on accent’s lightness to 100% and compare.',
+          ),
+        ]),
+        h.div(Workbench(h, model)),
+        Section(h, 'decode', 'Reject a theme that fails', [
+          Paragraph(
+            h,
+            '`Theme.decode` already rejects a theme from outside the program, such as a language model’s structured output, when a value isn’t a valid color or length. Its `checks` option takes rules about the whole theme, and contrast is one of them: `meetsContrast(pairs)` scores the built theme, so a palette with unreadable text fails the same way, with the failure at the token that caused it.',
+          ),
+          CodeBlock(h, decodeSource, 'decode.ts'),
+        ]),
+        Section(h, 'test', 'Keep it checked', [
+          Paragraph(
+            h,
+            'A unit test runs the same check on your real themes, so a palette change that breaks a pair fails in CI rather than in front of a reader.',
+          ),
+          CodeBlock(h, testSource, 'contrast.test.ts'),
+        ]),
+        Section(h, 'limits', 'What it doesn’t check', [
+          Bullets(h, [
+            'Translucent colors and values the browser resolves later, like `color-mix()` and relative colors, score as Unknown, which fails. Their contrast depends on what is behind them.',
+            'Colors outside sRGB are mapped into it with the CSS gamut-mapping algorithm first. On a wide-gamut display the browser may show more saturated colors than were scored.',
+            'Use cases stand in for APCA’s font size and weight tables. Body text set small or thin needs more than the use case asks for.',
+            'A passing score isn’t proof of readability. Contrast is one input, next to type size, spacing, and testing with readers.',
+          ]),
+        ]),
+      ),
+})

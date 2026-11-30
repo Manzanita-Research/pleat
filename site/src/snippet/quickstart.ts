@@ -1,6 +1,6 @@
+import type { Html } from '@effect/ui/html'
 import { Recipe, Style, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
-import type { Html, HtmlBuilder } from 'foldkit/html'
+import { css } from '@pleat/ui'
 
 const card = Style.make({
   display: 'grid',
@@ -24,17 +24,12 @@ const badge = Recipe.make({
 
 type Post = Readonly<{ title: string; status: 'Draft' | 'Live' }>
 
-export const postView = <Message>(
-  post: Post,
-  h: HtmlBuilder<Message>,
-): Html =>
-  h.article(
-    [...css(card)],
-    [
-      h.h2([], [post.title]),
-      h.span(
-        [...css(badge({ status: post.status }))],
-        [post.status],
-      ),
-    ],
-  )
+export const PostCard = <M>(h: Html.H<M>, post: Post) =>
+  h.article
+    .pipe(css(card))
+    .children(
+      h.h2(post.title),
+      h.span
+        .pipe(css(badge({ status: post.status })))
+        .children(post.status),
+    )

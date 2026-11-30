@@ -1,10 +1,11 @@
-import { css } from '@pleat/foldkit'
-import { Recipe, Style, When } from '@pleat/core'
 import { cva } from 'class-variance-authority'
-import { Effect } from 'effect'
-import { Server } from 'foldkit/experimental'
-import type { Document, HtmlBuilder } from 'foldkit/html'
+import { Effect, Schema } from 'effect'
 import { twMerge } from 'tailwind-merge'
+
+import { UiSchema } from '@effect/ui'
+import { Html, HtmlServer } from '@effect/ui/html'
+import { Recipe, Style, When } from '@pleat/core'
+import { css } from '@pleat/ui'
 
 // The same button, written two ways: a Pleat recipe, and the common Tailwind stack
 // (class-variance-authority for variants, tailwind-merge so overrides win).
@@ -132,20 +133,27 @@ describe('one styled element per render', () => {
     }
   }
 
+  // Each case styles the same unstyled element builder, so every row pays for the class
+  // attribute it produces, not only for computing the class string.
+  const element = Html.tags['button']
+  if (element === undefined) {
+    throw new Error('Effect UI has no button builder.')
+  }
+
   bench('Pleat: recipe → css()', () => {
-    css(button(next()))
+    element.pipe(css(button(next())))
   })
 
   bench('Pleat: recipe + override → css()', () => {
-    css(button(next()), override)
+    element.pipe(css(button(next()), override))
   })
 
   bench('cva', () => {
-    twButton(next())
+    element.class(twButton(next()))
   })
 
   bench('cva + tailwind-merge with an override', () => {
-    twMerge(twButton(next()), 'px-5')
+    element.class(twMerge(twButton(next()), 'px-5'))
   })
 })
 
@@ -160,37 +168,40 @@ const rows: ReadonlyArray<Row> = Array.from({ length: ROWS }, (_, id) => ({
   size: SIZES[id % 3] ?? 'Medium',
 }))
 
-const pleatView = (model: ReadonlyArray<Row>, h: HtmlBuilder<never>): Document => ({
-  title: 'rows',
-  body: h.ul(
-    [],
-    model.map(row => h.li([], [h.button([...css(button(row))], [`Row ${row.id}`])])),
-  ),
-})
+const Ignored = UiSchema.TaggedEnum({ Ignored: {} })
 
-const tailwindView = (model: ReadonlyArray<Row>, h: HtmlBuilder<never>): Document => ({
-  title: 'rows',
-  body: h.ul(
-    [],
-    model.map(row => h.li([], [h.button([h.Class(twButton(row))], [`Row ${row.id}`])])),
-  ),
-})
+// A static page of rows: the Model is empty and the rows are fixed, so the render measures
+// building and serialising the view, not encoding a Model into the hydration state.
+const rowsPage = (name: string, isPleat: boolean) =>
+  Html.component({ name, model: Schema.Struct({}), message: Ignored }).make({
+    init: () => ({}),
+    update: { Ignored: $ => $.model },
+    view: h =>
+      h.ul(
+        rows.map(row =>
+          h.li(
+            (isPleat
+              ? h.button.pipe(css(button(row)))
+              : h.button.class(twButton(row))
+            ).children(`Row ${row.id}`),
+          ),
+        ),
+      ),
+  })
 
-const renderStatic = (view: typeof pleatView) =>
-  Effect.runPromise(
-    Server.renderToString(
-      { init: () => ({ model: rows }), view },
-      { isHydratable: false },
-    ),
-  )
+const PleatRows = rowsPage('PleatRows', true)
+const TailwindRows = rowsPage('TailwindRows', false)
 
-describe(`server render of ${ROWS} buttons with Foldkit`, () => {
+const renderStatic = (page: typeof PleatRows) =>
+  Effect.runPromise(HtmlServer.renderToHtml(page, {}, { budget: 0, static: true }))
+
+describe(`server render of ${ROWS} buttons with Effect UI`, () => {
   bench('Pleat', async () => {
-    await renderStatic(pleatView)
+    await renderStatic(PleatRows)
   })
 
   bench('Tailwind classes via cva', async () => {
-    await renderStatic(tailwindView)
+    await renderStatic(TailwindRows)
   })
 })
 

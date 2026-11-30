@@ -1,10 +1,9 @@
-import { css } from '@pleat/foldkit'
-import type { Html, HtmlBuilder } from 'foldkit/html'
+import type { Html } from '@effect/ui/html'
+import { css } from '@pleat/ui'
 
-import { codeBlock } from '../code.ts'
-import type { Message } from '../message.ts'
-import { articleStyle, pageIntro } from './guide.ts'
-import { bullets, onThisPage, paragraph, section, subsection } from './prose.ts'
+import { CodeBlock } from '../code.ts'
+import { PageIntro, articleStyle } from './guide.ts'
+import { Bullets, OnThisPage, Paragraph, Section, Subsection } from './prose.ts'
 
 const LAWS = `// Style is an idempotent monoid (a band) under merge.
 merge(merge(a, b), c) === merge(a, merge(b, c))   // associative
@@ -25,7 +24,8 @@ const PRECEDENCE = `// Weakest to strongest. A condition is as strong as its str
 // ties go to the condition with more atoms.
 @supports  <  @media  <  maxWidth (narrow wins)  <  minWidth (wide wins)  <  @container
   <  within / precededBy / has
-  <  data-* and aria-* state  <  open  <  selected, checked, current  <  highlighted
+  <  data-* and aria-* state  <  open  <  selected, checked, pressed, current
+  <  highlighted  <  starting, ending  <  instant
   <  :hover  <  :focus-within  <  :focus  <  :focus-visible  <  :active
   <  invalid  <  disabled
   <  pseudo-elements (a different box, so they never compete)`
@@ -57,117 +57,117 @@ const CONTENTS: ReadonlyArray<readonly [id: string, title: string]> = [
   ['limits', 'Limits'],
 ]
 
-export const algebraView = (h: HtmlBuilder<Message>): Html =>
-  h.article(
-    [...css(articleStyle)],
-    [
-      onThisPage(h, CONTENTS),
-      pageIntro(
+/** The algebra: the laws, the precedence order, and how they are checked. */
+export const AlgebraPage = <M>(h: Html.H<M>) =>
+  h.article
+    .pipe(css(articleStyle))
+    .children(
+      OnThisPage(h, CONTENTS),
+      PageIntro(
         h,
         'The algebra',
         'Why it is lawful, and why it can be fast',
         'Pleat is a small algebra over CSS. Each piece has a structure chosen so the stylesheet can be known before the first render. Here is what each structure is, what it buys, and how it is checked.',
       ),
-      section(h, 'band', 'Styles form a band', [
-        paragraph(
+      Section(h, 'band', 'Styles form a band', [
+        Paragraph(
           h,
           'A style is a set of atoms. An atom is one declaration under one condition, and the pair of condition and property is its slot. Merging applies the right side after the left: an atom replaces the atom in its slot, and a shorthand also removes the longhands it covers under the same condition. That is object spread, made exact for CSS.',
         ),
-        codeBlock(h, LAWS),
-        paragraph(
+        CodeBlock(h, LAWS),
+        Paragraph(
           h,
           'Idempotence is what makes composition safe to repeat: applying a shared focus ring twice, or a theme override that is already there, changes nothing. Right regularity says the last application of a style is the one that counts, which is the intuition everyone already has for CSS overrides.',
         ),
-        paragraph(
+        Paragraph(
           h,
           'Styles are interned, so equal styles are the same object. Merges are memoized by identity, which is why merging in a view costs a lookup.',
         ),
       ]),
-      section(h, 'meaning', 'What a style means', [
-        paragraph(
+      Section(h, 'meaning', 'What a style means', [
+        Paragraph(
           h,
           '`Style.resolve` is the meaning of a style: given which condition atoms hold, it returns the declarations that take effect. Compiling a style to CSS is correct when the browser’s cascade over the compiled rules gives the same answer for every style and every set of active conditions.',
         ),
-        codeBlock(h, MEANING),
-        paragraph(
+        CodeBlock(h, MEANING),
+        Paragraph(
           h,
           'Three things make that true. Every rule is wrapped so its specificity is exactly one class (`.p1x2y3z4:where(:hover)`). Rules are emitted in precedence order, and longhands after their shorthands. And all of them sit in the `pleat.atoms` layer, so nothing else interleaves.',
         ),
       ]),
-      section(h, 'conditions', 'Conditions and precedence', [
-        paragraph(
+      Section(h, 'conditions', 'Conditions and precedence', [
+        Paragraph(
           h,
           'Conditions form a meet-semilattice: `When.all` is the meet and `When.always` is the top. `Style.when(c, s)` moves `s` under `c`; nesting conjoins, so `when(c, when(d, s))` is `when(all(c, d), s)`, and `when(c)` distributes over merge for conditions the style does not already mention.',
         ),
-        paragraph(
+        Paragraph(
           h,
           'Atomic rules cannot remember the order you wrote them in across different conditions, so Pleat fixes a total order instead. When two conditions hold at once and set the same property, the stronger one wins:',
         ),
-        codeBlock(h, PRECEDENCE),
-        paragraph(
+        CodeBlock(h, PRECEDENCE),
+        Paragraph(
           h,
           'This is the order component libraries want: a disabled button does not light up on hover, and pressing beats hovering. When you want a particular combination, say so with `When.all`, which outranks each of its parts.',
         ),
       ]),
-      section(h, 'recipes', 'Recipes are selective functors', [
-        paragraph(
+      Section(h, 'recipes', 'Recipes are selective functors', [
+        Paragraph(
           h,
           'The obvious way to vary a style by props is to make styles a monad over them, so each step can read the props. But a monad lets the next step depend on a value computed at run time, which is exactly what keeps the CSS unknown until render. Applicative functors are the opposite: the structure is fixed, so it can be analyzed, but nothing can branch.',
         ),
-        paragraph(
+        Paragraph(
           h,
           'Recipes sit between the two, as selective functors: every branch is visible ahead of time, and the run-time value only selects among them. That is enough for variant props driven by a Model, and it means the rules a recipe can produce are the union of its branches, compiled when the module loads.',
         ),
-        codeBlock(h, SELECTIVE),
-        paragraph(
+        CodeBlock(h, SELECTIVE),
+        Paragraph(
           h,
           'Because props are finite, a recipe is a table in disguise: a function from a finite set is the same thing as one value per element. Pleat fills the table lazily and memoizes it, so a call is a lookup per dimension.',
         ),
       ]),
-      section(h, 'staging', 'Variables stage the rest', [
-        paragraph(
+      Section(h, 'staging', 'Variables stage the rest', [
+        Paragraph(
           h,
           'Some values are not finite: a progress percentage, a pointer position, a hue a user picks. A `Var` splits them into a static rule that refers to `var(--name)` and a dynamic binding of one custom property per render. The static part goes through the same algebra; only the binding is computed in the view.',
         ),
       ]),
-      section(h, 'transforms', 'Transforms commute with themes', [
-        paragraph(
+      Section(h, 'transforms', 'Transforms commute with themes', [
+        Paragraph(
           h,
           '`Style.evolve` maps values where a style is defined, and the color and size helpers return CSS functions rather than computed values. So a transform stays correct under any theme, and swapping a theme never requires recomputing a style.',
         ),
-        codeBlock(h, NATURAL),
-        paragraph(
+        CodeBlock(h, NATURAL),
+        Paragraph(
           h,
           '`evolve` distributes over merge, so a transform applied to a composed style equals the composition of the transformed parts.',
         ),
       ]),
-      section(h, 'checked', 'How it is checked', [
-        bullets(h, [
+      Section(h, 'checked', 'How it is checked', [
+        Bullets(h, [
           'Property-based tests (fast-check) check associativity, identity, idempotence, right regularity, the Effect `Reducer`, conjunction of nested conditions, distribution of `when` and `evolve` over merge, and that the same declarations always compile to the same classes.',
           'A Chromium test builds hundreds of random styles from overlapping shorthands, longhands, and stacked conditions, renders them under random states (hover and focus-visible forced through the DevTools protocol, dark mode emulated, breakpoints by viewport), and compares every computed value with `Style.resolve`. It runs both delivery paths: the server-rendered sheet, and the browser inserting rules next to a partial server sheet.',
           'That test was checked by breaking the compiler on purpose: emitting rules unsorted, inserting them at the wrong position, and dropping the specificity equalization each make it fail.',
           'Class names are a snapshot-tested contract, because server-rendered pages and hydrating clients must compute the same ones.',
         ]),
       ]),
-      section(h, 'limits', 'Limits', [
-        subsection(h, 'Shorthands that overlap without nesting', [
-          paragraph(
+      Section(h, 'limits', 'Limits', [
+        Subsection(h, 'Shorthands that overlap without nesting', [
+          Paragraph(
             h,
             '`borderTop` and `borderColor` each set some of the other’s longhands. Atomic rules cannot keep their relative order, so Pleat warns in development when they meet. Write one of them as longhands.',
           ),
         ]),
-        subsection(h, 'Logical and physical properties', [
-          paragraph(
+        Subsection(h, 'Logical and physical properties', [
+          Paragraph(
             h,
             '`paddingInline` and `paddingLeft` set the same box side in left-to-right text, but Pleat treats them as separate families, as most atomic CSS tools do. Pick one family per property.',
           ),
         ]),
-        subsection(h, 'Styles created during render', [
-          paragraph(
+        Subsection(h, 'Styles created during render', [
+          Paragraph(
             h,
             'Calling `Style.make` inside a view works, but every distinct value becomes a new rule. Use a recipe for finite choices and a `Var` for continuous ones.',
           ),
         ]),
       ]),
-    ],
-  )
+    )

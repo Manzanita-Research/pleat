@@ -4,25 +4,32 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/not-found.ts",
+    "build": "vite build && node --test scripts/build.test.mjs",
     "preview": "vite preview --outDir dist/client",
-    "typecheck": "tsc --noEmit"
+    "setup": "alchemy profile edit --add Cloudflare",
+    "deploy": "alchemy deploy --stage prod",
+    "deploy:ci": "alchemy deploy --stage prod --yes",
+    "secrets": "alchemy deploy --config github.run.ts --stage prod --profile admin",
+    "destroy": "alchemy destroy",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings src"
   },
   "dependencies": {
-    "@effect/platform-browser": "4.0.0",
-    "@foldkit/ui": "0.167.0",
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
-    "@fontsource/instrument-serif": "5.3.0",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263b0b1ee6560c71656d39a2ae559b06a27c",
+    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@6679263b0b1ee6560c71656d39a2ae559b06a27c",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@6679263b0b1ee6560c71656d39a2ae559b06a27c",
     "@pleat/core": "workspace:^",
-    "@pleat/foldkit": "workspace:^",
+    "@pleat/ui": "workspace:^",
     "colorjs.io": "0.7.1",
-    "effect": "4.0.0",
-    "foldkit": "0.167.0"
+    "effect": "4.1.7"
   },
   "devDependencies": {
-    "@foldkit/vite-plugin": "0.27.0",
-    "typescript": "7.0.2",
-    "vite": "8.3.4"
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@alchemy.run/github": "2.0.0-beta.87",
+    "@effect/platform-node": "4.1.7",
+    "@effect/vitest": "4.1.7",
+    "alchemy": "2.0.0-beta.87",
+    "vite": "8.3.6",
+    "vitest": "5.1.1"
   }
 }

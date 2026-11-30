@@ -1,4 +1,4 @@
-/** Algebraic styles for Effect and Foldkit.
+/** Algebraic styles for Effect and Effect UI.
  *
  *  - {@link Style}: declarations under conditions, an idempotent monoid compiled to atomic classes.
  *  - {@link When}: the conditions a declaration can hold under, with a total precedence order.

@@ -2,14 +2,14 @@ import { Effect, Option, Schema } from 'effect'
 
 import { formatNumber } from './property.ts'
 import {
-  isToken,
   type Kind,
-  leaves,
   type Spec,
   type Token,
   type Tokens,
+  isToken,
+  leaves,
 } from './token.ts'
-import { type Binding, isRef, type Ref, type Var } from './var.ts'
+import { type Binding, type Ref, type Var, isRef } from './var.ts'
 
 // TYPES
 
@@ -17,7 +17,9 @@ import { type Binding, isRef, type Ref, type Var } from './var.ts'
  *  another token of the same kind, which aliases it. A token of the `Value` kind can alias a
  *  token of any kind. */
 export type Value<A extends string | number, N extends string> =
-  A | Var<A> | (string extends N ? Token : N extends 'Value' ? Token : Token<A, N>)
+  | A
+  | Var<A>
+  | (string extends N ? Token : N extends 'Value' ? Token : Token<A, N>)
 
 /** Values for every token in a tree. A value may be another token, to alias it. */
 export type Values<T> =
@@ -432,10 +434,10 @@ export const css = (theme: Theme, selector: string = ':root'): string =>
   `${selector}{${theme.declarations.map(([name, value]) => `${name}:${value}`).join(';')}}`
 
 /** The theme's declarations as {@link Var.Binding}s, to apply it to one element through an
- *  inline style, next to the element's other bindings. With `@pleat/foldkit`:
+ *  inline style, next to the element's other bindings. With `@pleat/ui`:
  *
  *  ```ts
- *  h.div([...css(card, Var.bind(progress, model.percent), ...Theme.bindings(theme))], children)
+ *  h.div.pipe(css(card, Var.bind(progress, model.percent), ...Theme.bindings(theme)))
  *  ```
  *
  *  Its values were checked when the theme was made, so a theme decoded from outside the

@@ -1,4 +1,14 @@
-import type { BrandPreset } from './message.ts'
+import { Schema } from 'effect'
+
+/** An example brand a reader can load into the theming page's decoder. */
+export const BrandPreset = Schema.Literals([
+  'Valid',
+  'MissingHash',
+  'Injection',
+  'WrongKind',
+])
+/** An example brand a reader can load into the theming page's decoder. */
+export type BrandPreset = typeof BrandPreset.Type
 
 const TEAL = {
   50: '#f2f8f8',
