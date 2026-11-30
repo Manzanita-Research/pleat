@@ -1,24 +1,15 @@
-import type { Html, HtmlBuilder } from 'foldkit/html'
-
+import type { View } from '@effect/ui'
+import type { Html } from '@effect/ui/html'
 import { Style, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
+import type { AppModel, ThemeChoice } from '../App.ts'
 import * as Design from '../design.ts'
-import { Message, type Model, type ThemeChoice } from '../message.ts'
-import {
-  AppRoute,
-  algebraRouter,
-  foldkitUiRouter,
-  generativeRouter,
-  gridRouter,
-  guideRouter,
-  homeRouter,
-  referenceRouter,
-  themingRouter,
-} from '../route.ts'
+import { type PageTag, pageHref } from '../route.ts'
 
 const { color, font, radius, space, text } = Design.tokens
 
+/** The Pleat repository on GitHub. */
 export const REPOSITORY_URL = 'https://github.com/Manzanita-Research/pleat'
 
 const HEADER_HEIGHT = '3.75rem'
@@ -302,7 +293,9 @@ const colophon = Style.merge(
 
 // NAVIGATION
 
-type NavLink = readonly [label: string, href: string, tag: AppRoute['_tag']]
+type LinkedTag = Exclude<PageTag, 'NotFound'>
+
+type NavLink = readonly [label: string, tag: LinkedTag]
 
 type NavGroup = Readonly<{ title: string; links: ReadonlyArray<NavLink> }>
 
@@ -311,70 +304,60 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
   {
     title: 'Start',
     links: [
-      ['Overview', homeRouter(), 'Home'],
-      ['Guide', guideRouter(), 'Guide'],
+      ['Overview', 'Home'],
+      ['Guide', 'Guide'],
     ],
   },
   {
     title: 'Concepts',
     links: [
-      ['The algebra', algebraRouter(), 'Algebra'],
-      ['Theming', themingRouter(), 'Theming'],
-      ['The grid', gridRouter(), 'Grid'],
+      ['The algebra', 'Algebra'],
+      ['Theming', 'Theming'],
+      ['The grid', 'Grid'],
     ],
   },
   {
     title: 'Integrations',
     links: [
-      ['Generative interfaces', generativeRouter(), 'Generative'],
-      ['Foldkit UI', foldkitUiRouter(), 'FoldkitUi'],
+      ['Generative interfaces', 'Generative'],
+      ['Effect UI Kit', 'UiKit'],
     ],
   },
   {
     title: 'Reference',
-    links: [['API reference', referenceRouter(), 'Reference']],
+    links: [['API reference', 'Reference']],
   },
 ]
 
 const TOP_LINKS: ReadonlyArray<NavLink> = [
-  ['Guide', guideRouter(), 'Guide'],
-  ['Algebra', algebraRouter(), 'Algebra'],
-  ['Theming', themingRouter(), 'Theming'],
-  ['Grid', gridRouter(), 'Grid'],
-  ['Foldkit UI', foldkitUiRouter(), 'FoldkitUi'],
-  ['Generative', generativeRouter(), 'Generative'],
-  ['Reference', referenceRouter(), 'Reference'],
+  ['Guide', 'Guide'],
+  ['Algebra', 'Algebra'],
+  ['Theming', 'Theming'],
+  ['Grid', 'Grid'],
+  ['UI Kit', 'UiKit'],
+  ['Generative', 'Generative'],
+  ['Reference', 'Reference'],
 ]
 
-const currentAttributes = (
-  model: Model,
-  h: HtmlBuilder<Message>,
-  tag: AppRoute['_tag'],
-): ReadonlyArray<ReturnType<typeof h.AriaCurrent>> =>
-  model.route._tag === tag ? [h.AriaCurrent('page')] : []
+const PageLink = <M>(h: Html.H<M>, model: AppModel, tag: LinkedTag) =>
+  h.a
+    .attr('href', pageHref(tag))
+    .attr('aria-current', model.route._tag === tag ? 'page' : undefined)
 
-const navGroupsView = (model: Model, h: HtmlBuilder<Message>): ReadonlyArray<Html> =>
+const NavGroups = <M>(h: Html.H<M>, model: AppModel) =>
   NAV_GROUPS.map(group =>
-    h.div(
-      [...css(navGroup)],
-      [
-        h.span([...css(Design.eyebrow)], [group.title]),
-        h.ul(
-          [...css(navList, navRule)],
-          group.links.map(([label, href, tag]) =>
-            h.li(
-              [],
-              [
-                h.a(
-                  [h.Href(href), ...currentAttributes(model, h, tag), ...css(navLink)],
-                  [label],
-                ),
-              ],
+    h.div
+      .pipe(css(navGroup))
+      .children(
+        h.span.pipe(css(Design.eyebrow)).children(group.title),
+        h.ul
+          .pipe(css(navList, navRule))
+          .children(
+            group.links.map(([label, tag]) =>
+              h.li(PageLink(h, model, tag).pipe(css(navLink)).children(label)),
             ),
           ),
-        ),
-      ],
-    ),
+      ),
   )
 
 // ICONS
@@ -388,42 +371,42 @@ const ICON_PATHS: Readonly<Record<ThemeChoice | 'Menu' | 'Close', string>> = {
   Close: 'M4 4l8 8M12 4l-8 8',
 }
 
-const iconView = (h: HtmlBuilder<Message>, name: keyof typeof ICON_PATHS): Html =>
-  h.svg(
-    [
-      h.ViewBox('0 0 16 16'),
-      h.Fill('none'),
-      h.Stroke('currentColor'),
-      h.StrokeWidth('1.4'),
-      h.StrokeLinecap('round'),
-      h.StrokeLinejoin('round'),
-      h.AriaHidden(true),
-      ...css(icon),
-    ],
-    [h.path([h.D(ICON_PATHS[name])])],
-  )
+const Icon = <M>(h: Html.H<M>, name: keyof typeof ICON_PATHS) =>
+  h.svg
+    .attrs({
+      viewBox: '0 0 16 16',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.4',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    })
+    .pipe(css(icon))
+    .children(h.path.attr('d', ICON_PATHS[name]))
 
 /** The mark: the profile of a pleat, four creases seen edge on. */
-const markView = (h: HtmlBuilder<Message>): Html =>
-  h.svg(
-    [
-      h.ViewBox('0 0 20 20'),
-      h.Fill('none'),
-      h.Stroke('currentColor'),
-      h.StrokeWidth('1.9'),
-      h.StrokeLinecap('round'),
-      h.StrokeLinejoin('round'),
-      h.AriaHidden(true),
-      ...css(markStyle),
-    ],
-    [h.path([h.D('M2 15 6 5l4 10 4-10 4 10')])],
-  )
+const Mark = <M>(h: Html.H<M>) =>
+  h.svg
+    .attrs({
+      viewBox: '0 0 20 20',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.9',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    })
+    .pipe(css(markStyle))
+    .children(h.path.attr('d', 'M2 15 6 5l4 10 4-10 4 10'))
 
-export const wordmarkView = (h: HtmlBuilder<Message>): Html =>
-  h.a(
-    [h.Href(homeRouter()), h.AriaLabel('Pleat home'), ...css(wordmark)],
-    [markView(h), 'Pleat'],
-  )
+/** The wordmark, linking home. */
+export const Wordmark = <M>(h: Html.H<M>) =>
+  h.a
+    .attr('href', pageHref('Home'))
+    .attr('aria-label', 'Pleat home')
+    .pipe(css(wordmark))
+    .children(Mark(h), 'Pleat')
 
 // VIEW
 
@@ -435,177 +418,176 @@ const THEME_LABELS: Readonly<Record<ThemeChoice, string>> = {
   Dark: 'Dark theme',
 }
 
-export const themeSwitch = (model: Model, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [h.Role('group'), h.AriaLabel('Color theme'), ...css(iconSegment)],
-    THEMES.map(theme =>
-      h.button(
-        [
-          h.Type('button'),
-          h.AriaLabel(THEME_LABELS[theme]),
-          h.Title(THEME_LABELS[theme]),
-          h.AriaPressed(model.theme === theme ? 'true' : 'false'),
-          h.OnClick(Message.ClickedTheme({ theme })),
-          ...css(iconButton),
-        ],
-        [iconView(h, theme)],
+/** What the shell shows, and the messages its controls send. */
+export type LayoutOptions<M, C extends View.Content<M>> = Readonly<{
+  model: AppModel
+  onClickedTheme: (theme: ThemeChoice) => M
+  onClickedMenuToggle: M
+  content: C
+}>
+
+/** The three-way theme switch in the header. */
+export const ThemeSwitch = <M>(
+  h: Html.H<M>,
+  model: AppModel,
+  onClickedTheme: (theme: ThemeChoice) => M,
+) =>
+  h.div
+    .attr('role', 'group')
+    .attr('aria-label', 'Color theme')
+    .pipe(css(iconSegment))
+    .children(
+      THEMES.map(theme =>
+        h.button
+          .attrs({
+            type: 'button',
+            'aria-label': THEME_LABELS[theme],
+            title: THEME_LABELS[theme],
+            'aria-pressed': model.theme === theme ? 'true' : 'false',
+          })
+          .on('click', onClickedTheme(theme))
+          .pipe(css(iconButton))
+          .children(Icon(h, theme)),
+      ),
+    )
+
+const Header = <M>(h: Html.H<M>, options: LayoutOptions<M, View.Content<M>>) => {
+  const { model } = options
+  return h.header.pipe(css(header)).children(
+    h.div.pipe(css(headerInner)).children(
+      Wordmark(h),
+      h.nav
+        .attr('aria-label', 'Main')
+        .pipe(css(topNav))
+        .children(
+          TOP_LINKS.map(([label, tag]) =>
+            PageLink(h, model, tag).pipe(css(topLink)).children(label),
+          ),
+          h.a.attr('href', REPOSITORY_URL).pipe(css(topLink)).children('GitHub'),
+        ),
+      h.div.pipe(css(headerTools)).children(
+        ThemeSwitch(h, model, options.onClickedTheme),
+        h.button
+          .attrs({
+            type: 'button',
+            'aria-expanded': model.isMenuOpen ? 'true' : 'false',
+            'aria-controls': 'menu',
+          })
+          .on('click', options.onClickedMenuToggle)
+          .pipe(css(menuButton))
+          .children(Icon(h, model.isMenuOpen ? 'Close' : 'Menu'), 'Menu'),
       ),
     ),
+    model.isMenuOpen &&
+      h.nav
+        .id('menu')
+        .attr('aria-label', 'Docs')
+        .pipe(css(menuPanel))
+        .children(h.div.pipe(css(menuInner)).children(NavGroups(h, model))),
   )
-
-const headerView = (model: Model, h: HtmlBuilder<Message>): Html =>
-  h.header(
-    [...css(header)],
-    [
-      h.div(
-        [...css(headerInner)],
-        [
-          wordmarkView(h),
-          h.nav(
-            [h.AriaLabel('Main'), ...css(topNav)],
-            [
-              ...TOP_LINKS.map(([label, href, tag]) =>
-                h.a(
-                  [h.Href(href), ...currentAttributes(model, h, tag), ...css(topLink)],
-                  [label],
-                ),
-              ),
-              h.a([h.Href(REPOSITORY_URL), ...css(topLink)], ['GitHub']),
-            ],
-          ),
-          h.div(
-            [...css(headerTools)],
-            [
-              themeSwitch(model, h),
-              h.button(
-                [
-                  h.Type('button'),
-                  h.AriaExpanded(model.isMenuOpen),
-                  h.AriaControls('menu'),
-                  h.OnClick(Message.ClickedMenuToggle()),
-                  ...css(menuButton),
-                ],
-                [iconView(h, model.isMenuOpen ? 'Close' : 'Menu'), 'Menu'],
-              ),
-            ],
-          ),
-        ],
-      ),
-      ...(model.isMenuOpen
-        ? [
-            h.nav(
-              [h.Id('menu'), h.AriaLabel('Docs'), ...css(menuPanel)],
-              [h.div([...css(menuInner)], navGroupsView(model, h))],
-            ),
-          ]
-        : []),
-    ],
-  )
+}
 
 const FOOTER_COLUMNS: ReadonlyArray<
-  readonly [title: string, links: ReadonlyArray<readonly [string, string]>]
+  readonly [
+    title: string,
+    links: ReadonlyArray<readonly [label: string, href: () => string]>,
+  ]
 > = [
   [
     'Docs',
     [
-      ['Guide', guideRouter()],
-      ['The algebra', algebraRouter()],
-      ['Theming', themingRouter()],
-      ['The grid', gridRouter()],
-      ['Foldkit UI', foldkitUiRouter()],
-      ['Generative interfaces', generativeRouter()],
-      ['API reference', referenceRouter()],
+      ['Guide', () => pageHref('Guide')],
+      ['The algebra', () => pageHref('Algebra')],
+      ['Theming', () => pageHref('Theming')],
+      ['The grid', () => pageHref('Grid')],
+      ['Effect UI Kit', () => pageHref('UiKit')],
+      ['Generative interfaces', () => pageHref('Generative')],
+      ['API reference', () => pageHref('Reference')],
     ],
   ],
   [
     'Project',
     [
-      ['GitHub', REPOSITORY_URL],
-      ['Benchmarks', `${REPOSITORY_URL}/blob/main/bench/RESULTS.md`],
-      ['MIT license', `${REPOSITORY_URL}/blob/main/LICENSE`],
+      ['GitHub', () => REPOSITORY_URL],
+      ['Benchmarks', () => `${REPOSITORY_URL}/blob/main/bench/RESULTS.md`],
+      ['MIT license', () => `${REPOSITORY_URL}/blob/main/LICENSE`],
     ],
   ],
 ]
 
-const footerView = (h: HtmlBuilder<Message>): Html =>
-  h.footer(
-    [...css(footer)],
-    [
-      h.div(
-        [...css(footerInner)],
-        [
-          h.div(
-            [...css(footerBrand)],
-            [
-              wordmarkView(h),
-              h.p(
-                [],
-                [
-                  'Algebraic, typed styles for Foldkit and Effect v4. Made by Manzanita Research.',
-                ],
-              ),
-            ],
+const Footer = <M>(h: Html.H<M>) =>
+  h.footer.pipe(css(footer)).children(
+    h.div.pipe(css(footerInner)).children(
+      h.div
+        .pipe(css(footerBrand))
+        .children(
+          Wordmark(h),
+          h.p(
+            'Algebraic, typed styles for Effect UI and Effect v4. Made by Manzanita Research.',
           ),
-          ...FOOTER_COLUMNS.map(([title, links]) =>
-            h.div(
-              [...css(Design.stack(space[3]))],
-              [
-                h.span([...css(Design.eyebrow)], [title]),
-                h.ul(
-                  [...css(footerLinks)],
-                  links.map(([label, href]) =>
-                    h.li([], [h.a([h.Href(href), ...css(footerLink)], [label])]),
-                  ),
+        ),
+      FOOTER_COLUMNS.map(([title, links]) =>
+        h.div
+          .pipe(css(Design.stack(space[3])))
+          .children(
+            h.span.pipe(css(Design.eyebrow)).children(title),
+            h.ul
+              .pipe(css(footerLinks))
+              .children(
+                links.map(([label, href]) =>
+                  h.li(h.a.attr('href', href()).pipe(css(footerLink)).children(label)),
                 ),
-              ],
-            ),
+              ),
           ),
-        ],
       ),
-      h.div(
-        [...css(colophon)],
-        [
-          h.span(
-            [],
-            ['Set in Terminal Grotesque and Commit Mono. Styled only with Pleat.'],
-          ),
-          h.span(
-            [],
-            ['Built with Foldkit, typed with Effect, deployed by Alchemy to Cloudflare.'],
-          ),
-        ],
+    ),
+    h.div
+      .pipe(css(colophon))
+      .children(
+        h.span('Set in Terminal Grotesque and Commit Mono. Styled only with Pleat.'),
+        h.span(
+          'Built with Effect UI, typed with Effect, deployed by Alchemy to Cloudflare.',
+        ),
       ),
-    ],
   )
 
-const bodyView = (model: Model, h: HtmlBuilder<Message>, content: Html): Html => {
+const Body = <M, C extends View.Content<M>>(
+  h: Html.H<M>,
+  model: AppModel,
+  content: C,
+) => {
   if (model.route._tag === 'Home') {
-    return h.main([h.Id('content'), ...css(homeMain)], [content])
+    return h.main.id('content').pipe(css(homeMain)).children(content)
   }
   if (model.route._tag === 'NotFound') {
-    return h.main([h.Id('content'), ...css(standaloneMain)], [content])
+    return h.main.id('content').pipe(css(standaloneMain)).children(content)
   }
-  return h.div(
-    [...css(main)],
-    [
-      h.div(
-        [...css(docsShell)],
-        [
-          h.nav([h.AriaLabel('Docs'), ...css(sidebar)], navGroupsView(model, h)),
-          h.main([h.Id('content'), ...css(docsMain)], [content]),
-        ],
-      ),
-    ],
-  )
+  return h.div
+    .pipe(css(main))
+    .children(
+      h.div
+        .pipe(css(docsShell))
+        .children(
+          h.nav
+            .attr('aria-label', 'Docs')
+            .pipe(css(sidebar))
+            .children(NavGroups(h, model)),
+          h.main.id('content').pipe(css(docsMain)).children(content),
+        ),
+    )
 }
 
-export const layoutView = (model: Model, h: HtmlBuilder<Message>, content: Html): Html =>
-  h.div(
-    [h.DataAttribute('theme', model.theme), ...css(Design.page)],
-    [
-      h.a([h.Href('#content'), ...css(skipLink)], ['Skip to content']),
-      headerView(model, h),
-      bodyView(model, h, content),
-      footerView(h),
-    ],
-  )
+/** The shell around every page: skip link, header, sidebar, and footer. */
+export const Layout = <M, C extends View.Content<M>>(
+  h: Html.H<M>,
+  options: LayoutOptions<M, C>,
+) =>
+  h.div
+    .attr('data-theme', options.model.theme)
+    .pipe(css(Design.page))
+    .children(
+      h.a.attr('href', '#content').pipe(css(skipLink)).children('Skip to content'),
+      Header(h, options),
+      Body(h, options.model, options.content),
+      Footer(h),
+    )

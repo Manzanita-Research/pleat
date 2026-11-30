@@ -1,14 +1,50 @@
-import { Option } from 'effect'
-import type { Html, HtmlBuilder } from 'foldkit/html'
+import { Option, Schema } from 'effect'
 
+import type { Html } from '@effect/ui/html'
 import { Paint, Style, Theme, type Token, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
-import { lit, role } from '../demo/theming/shape.ts'
+import { lit, night, paper, role } from '../demo/theming/shape.ts'
 import * as Design from '../design.ts'
-import { type LightColor, type LightPreset, Message, type Model } from '../message.ts'
 
 const { color, font, radius, space, text } = Design.tokens
+
+// MODEL
+
+/** One of the four colors a light provides. */
+export const LightColor = Schema.Literals(['Ground', 'Ink', 'Dye', 'Glow'])
+/** One of the four colors a light provides. */
+export type LightColor = typeof LightColor.Type
+
+/** An example light the workbench can start from. */
+export const LightPreset = Schema.Literals(['Paper', 'Night'])
+/** An example light the workbench can start from. */
+export type LightPreset = typeof LightPreset.Type
+
+/** A light: four colors and a tone that every kind ink shares. */
+export const Light = Schema.Struct({
+  ground: Schema.String,
+  ink: Schema.String,
+  dye: Schema.String,
+  glow: Schema.String,
+  tone: Schema.Struct({ lightness: Schema.Number, chroma: Schema.Number }),
+})
+/** A light: four colors and a tone that every kind ink shares. */
+export type Light = typeof Light.Type
+
+/** The light an example stands for. */
+export const lightPreset = (preset: LightPreset): Light =>
+  preset === 'Paper' ? paper : night
+
+/** The field of a light each color edits. */
+export const LIGHT_FIELDS: Readonly<
+  Record<LightColor, 'ground' | 'ink' | 'dye' | 'glow'>
+> = {
+  Ground: 'ground',
+  Ink: 'ink',
+  Dye: 'dye',
+  Glow: 'glow',
+}
 
 // STYLES
 
@@ -51,7 +87,11 @@ const rangeField = Style.make({ display: 'grid', gap: space[1], fontSize: text.s
 
 const rangeLabel = Style.make({ display: 'flex', justifyContent: 'space-between' })
 
-const value = Style.make({ fontFamily: font.mono, fontSize: text.xs, color: color.muted })
+const reading = Style.make({
+  fontFamily: font.mono,
+  fontSize: text.xs,
+  color: color.muted,
+})
 
 const specimen = Style.make({
   display: 'grid',
@@ -169,149 +209,148 @@ const resolved = (theme: Theme.Theme, token: Token.Token): string =>
 
 // CONTROLS
 
-const COLORS: ReadonlyArray<readonly [LightColor, 'ground' | 'ink' | 'dye' | 'glow']> = [
-  ['Ground', 'ground'],
-  ['Ink', 'ink'],
-  ['Dye', 'dye'],
-  ['Glow', 'glow'],
-]
+/** The messages the workbench sends, built by the page that holds the light. */
+export type ShapeMessages<M> = Readonly<{
+  clickedPreset: (preset: LightPreset) => M
+  updatedColor: (color: LightColor, value: string) => M
+  updatedLightness: (lightness: number) => M
+  updatedChroma: (chroma: number) => M
+}>
+
+const COLORS: ReadonlyArray<LightColor> = ['Ground', 'Ink', 'Dye', 'Glow']
 
 const PRESETS: ReadonlyArray<LightPreset> = ['Paper', 'Night']
 
-const presetsView = (model: Model, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [h.Role('group'), h.AriaLabel('Example lights'), ...css(Design.segment)],
-    PRESETS.map(preset =>
-      h.button(
-        [
-          h.Type('button'),
-          h.AriaPressed(
-            Option.contains(model.theming.lightPreset, preset) ? 'true' : 'false',
-          ),
-          h.OnClick(Message.ClickedLightPreset({ preset })),
-          ...css(Design.segmentButton),
-        ],
-        [preset],
+const PresetsView = <M>(
+  h: Html.H<M>,
+  current: Option.Option<LightPreset>,
+  messages: ShapeMessages<M>,
+) =>
+  h.div
+    .attrs({ role: 'group', 'aria-label': 'Example lights' })
+    .pipe(css(Design.segment))
+    .children(
+      PRESETS.map(preset =>
+        h.button
+          .attrs({
+            type: 'button',
+            'aria-pressed': Option.contains(current, preset) ? 'true' : 'false',
+          })
+          .on('click', messages.clickedPreset(preset))
+          .pipe(css(Design.segmentButton))
+          .children(preset),
       ),
-    ),
+    )
+
+const ColorField = <M>(
+  h: Html.H<M>,
+  label: LightColor,
+  current: string,
+  messages: ShapeMessages<M>,
+) =>
+  h.label.pipe(css(field)).children(
+    h.input
+      .attr('type', 'color')
+      .value(current)
+      .on('input', ({ value }) => messages.updatedColor(label, value))
+      .pipe(css(colorInput)),
+    h.span(label),
+    h.span.pipe(css(reading)).children(current),
   )
 
-const colorField = (h: HtmlBuilder<Message>, label: LightColor, current: string): Html =>
-  h.label(
-    [...css(field)],
-    [
-      h.input([
-        h.Type('color'),
-        h.Value(current),
-        h.OnInput(value => Message.UpdatedLightColor({ color: label, value })),
-        ...css(colorInput),
-      ]),
-      h.span([], [label]),
-      h.span([...css(value)], [current]),
-    ],
-  )
-
-const rangeView = (
-  h: HtmlBuilder<Message>,
+const RangeField = <M>(
+  h: Html.H<M>,
   label: string,
   current: number,
   bounds: Readonly<{ min: number; max: number; step: number }>,
-  toMessage: (value: number) => Message,
-): Html =>
-  h.label(
-    [...css(rangeField)],
-    [
-      h.span(
-        [...css(rangeLabel)],
-        [label, h.span([...css(value)], [current.toFixed(2)])],
-      ),
-      h.input([
-        h.Type('range'),
-        h.Min(String(bounds.min)),
-        h.Max(String(bounds.max)),
-        h.Step(String(bounds.step)),
-        h.Value(String(current)),
-        h.OnInput(raw => toMessage(Number(raw))),
-      ]),
-    ],
+  toMessage: (value: number) => M,
+) =>
+  h.label.pipe(css(rangeField)).children(
+    h.span
+      .pipe(css(rangeLabel))
+      .children(label, h.span.pipe(css(reading)).children(current.toFixed(2))),
+    h.input
+      .attrs({
+        type: 'range',
+        min: String(bounds.min),
+        max: String(bounds.max),
+        step: String(bounds.step),
+      })
+      .value(String(current))
+      .on('input', ({ value }) => toMessage(Number(value))),
   )
 
 // VIEW
 
 /** Four colors and a tone in, every role of the shape out, bound to one element. */
-export const shapeWorkbench = (model: Model, h: HtmlBuilder<Message>): Html => {
-  const { light } = model.theming
+export const ShapeWorkbench = <M>(
+  h: Html.H<M>,
+  light: Light,
+  preset: Option.Option<LightPreset>,
+  messages: ShapeMessages<M>,
+) => {
   const theme = lit(light)
-  return h.div(
-    [...css(workbench)],
-    [
-      h.div(
-        [...css(controls)],
-        [
-          h.span([...css(caption)], ['A light: four colors and a tone']),
-          presetsView(model, h),
-          ...COLORS.map(([label, key]) => colorField(h, label, light[key])),
-          rangeView(
-            h,
-            'Tone lightness',
-            light.tone.lightness,
-            { min: 0.3, max: 0.9, step: 0.01 },
-            lightness => Message.UpdatedToneLightness({ lightness }),
-          ),
-          rangeView(
-            h,
-            'Tone chroma',
-            light.tone.chroma,
-            { min: 0, max: 0.2, step: 0.005 },
-            chroma => Message.UpdatedToneChroma({ chroma }),
-          ),
-        ],
+  return h.div
+    .attr('data-demo', 'shapes')
+    .pipe(css(workbench))
+    .children(
+      h.div.pipe(css(controls)).children(
+        h.span.pipe(css(caption)).children('A light: four colors and a tone'),
+        PresetsView(h, preset, messages),
+        COLORS.map(label => ColorField(h, label, light[LIGHT_FIELDS[label]], messages)),
+        RangeField(
+          h,
+          'Tone lightness',
+          light.tone.lightness,
+          { min: 0.3, max: 0.9, step: 0.01 },
+          messages.updatedLightness,
+        ),
+        RangeField(
+          h,
+          'Tone chroma',
+          light.tone.chroma,
+          { min: 0, max: 0.2, step: 0.005 },
+          messages.updatedChroma,
+        ),
       ),
-      h.div(
-        [...css(specimen, ...Theme.bindings(theme))],
-        [
-          h.div(
-            [...css(swatchGrid)],
+      h.div
+        .attr('data-testid', 'shape-specimen')
+        .pipe(css(specimen, ...Theme.bindings(theme)))
+        .children(
+          h.div.pipe(css(swatchGrid)).children(
             ROLES.map(entry => {
               const shown = resolved(theme, entry.token)
               const contrast = Paint.contrast(shown, resolved(theme, entry.on))
-              return h.div(
-                [...css(swatch)],
-                [
-                  h.span([...css(entry.chip)]),
-                  h.span([...css(swatchName)], [entry.name]),
-                  h.span(
-                    [...css(swatchValue)],
-                    [`${shown} · Lc ${Math.round(contrast)}`],
-                  ),
-                ],
-              )
+              return h.div
+                .pipe(css(swatch))
+                .children(
+                  h.span.pipe(css(entry.chip)),
+                  h.span.pipe(css(swatchName)).children(entry.name),
+                  h.span
+                    .pipe(css(swatchValue))
+                    .children(`${shown} · Lc ${Math.round(contrast)}`),
+                )
             }),
           ),
-          h.div(
-            [...css(panel)],
-            [
-              h.p(
-                [...css(logLine)],
-                [
-                  h.span([...css(noun, KINDS[0][1])], [KINDS[0][0]]),
-                  h.span([...css(mutedText)], ['was refused:']),
-                  h.span([...css(noun, KINDS[2][1])], [KINDS[2][0]]),
-                ],
-              ),
-              h.p(
-                [...css(logLine)],
-                [
-                  h.span([...css(noun, KINDS[1][1])], [KINDS[1][0]]),
-                  h.span([...css(mutedText)], ['updates']),
-                  h.span([...css(noun, KINDS[3][1])], [KINDS[3][0]]),
-                ],
-              ),
-              h.button([h.Type('button'), ...css(dyeButton)], ['Retry']),
-            ],
-          ),
-        ],
-      ),
-    ],
-  )
+          h.div
+            .pipe(css(panel))
+            .children(
+              h.p
+                .pipe(css(logLine))
+                .children(
+                  h.span.pipe(css(noun, KINDS[0][1])).children(KINDS[0][0]),
+                  h.span.pipe(css(mutedText)).children('was refused:'),
+                  h.span.pipe(css(noun, KINDS[2][1])).children(KINDS[2][0]),
+                ),
+              h.p
+                .pipe(css(logLine))
+                .children(
+                  h.span.pipe(css(noun, KINDS[1][1])).children(KINDS[1][0]),
+                  h.span.pipe(css(mutedText)).children('updates'),
+                  h.span.pipe(css(noun, KINDS[3][1])).children(KINDS[3][0]),
+                ),
+              h.button.attr('type', 'button').pipe(css(dyeButton)).children('Retry'),
+            ),
+        ),
+    )
 }

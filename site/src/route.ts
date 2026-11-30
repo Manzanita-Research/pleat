@@ -1,59 +1,57 @@
-import { Schema, pipe } from 'effect'
-import { Route } from 'foldkit'
-import { defineRouteUnion, literal } from 'foldkit/route'
+import { Route } from '@effect/ui'
 
-export const AppRoute = defineRouteUnion({
-  Home: {},
-  Guide: {},
-  Algebra: {},
-  Generative: {},
-  Theming: {},
-  Grid: {},
-  FoldkitUi: {},
-  Reference: {},
-  NotFound: { path: Schema.String },
+/** The docs pages, one route each. Any other path is `NotFound`. */
+export const AppRoute = Route.union({
+  Home: Route.make('/'),
+  Guide: Route.make('/guide'),
+  Algebra: Route.make('/algebra'),
+  Generative: Route.make('/generative'),
+  Theming: Route.make('/theming'),
+  Grid: Route.make('/grid'),
+  UiKit: Route.make('/ui-kit'),
+  Reference: Route.make('/reference'),
+  NotFound: Route.make('/*'),
 })
+/** A docs route. */
 export type AppRoute = typeof AppRoute.Type
 
-export const homeRouter = pipe(Route.root, Route.mapTo(AppRoute.Home))
-export const guideRouter = pipe(literal('guide'), Route.mapTo(AppRoute.Guide))
-export const algebraRouter = pipe(literal('algebra'), Route.mapTo(AppRoute.Algebra))
-export const generativeRouter = pipe(
-  literal('generative'),
-  Route.mapTo(AppRoute.Generative),
-)
-export const themingRouter = pipe(literal('theming'), Route.mapTo(AppRoute.Theming))
-export const gridRouter = pipe(literal('grid'), Route.mapTo(AppRoute.Grid))
-export const foldkitUiRouter = pipe(
-  literal('foldkit-ui'),
-  Route.mapTo(AppRoute.FoldkitUi),
-)
-export const referenceRouter = pipe(literal('reference'), Route.mapTo(AppRoute.Reference))
+/** The tag of a docs route. */
+export type PageTag = AppRoute['_tag']
 
-const routeParser = Route.oneOf(
-  guideRouter,
-  algebraRouter,
-  generativeRouter,
-  themingRouter,
-  gridRouter,
-  foldkitUiRouter,
-  referenceRouter,
-  homeRouter,
-)
+/** The link to a page. Call it in a view, so it prints under the Router's base. */
+export const pageHref = (tag: Exclude<PageTag, 'NotFound'>): string => {
+  switch (tag) {
+    case 'Home':
+      return AppRoute.Home.href()
+    case 'Guide':
+      return AppRoute.Guide.href()
+    case 'Algebra':
+      return AppRoute.Algebra.href()
+    case 'Generative':
+      return AppRoute.Generative.href()
+    case 'Theming':
+      return AppRoute.Theming.href()
+    case 'Grid':
+      return AppRoute.Grid.href()
+    case 'UiKit':
+      return AppRoute.UiKit.href()
+    case 'Reference':
+      return AppRoute.Reference.href()
+  }
+}
 
-export const urlToAppRoute = Route.parseUrlWithFallback(routeParser, AppRoute.NotFound)
-
-/** The page Cloudflare serves for any path that has no file. */
+/** The path the not-found page is prerendered from. Its 404 becomes `404.html`. */
 export const NOT_FOUND_PATH = '/404'
 
+/** Every path the build prerenders. */
 export const PATHS: ReadonlyArray<string> = [
-  homeRouter(),
-  guideRouter(),
-  algebraRouter(),
-  generativeRouter(),
-  themingRouter(),
-  gridRouter(),
-  foldkitUiRouter(),
-  referenceRouter(),
+  '/',
+  '/guide',
+  '/algebra',
+  '/generative',
+  '/theming',
+  '/grid',
+  '/ui-kit',
+  '/reference',
   NOT_FOUND_PATH,
 ]

@@ -574,7 +574,7 @@ export type Scale<Role extends string> = Recipe.Recipe<{ readonly role: Role }, 
  *    Mono: { size: 0.5, leading: 0.75, half: { size: 1, leading: 1.5 } },
  *    Read: { size: 5 / 6, leading: 1.25, half: { size: 1.25, leading: 2 } },
  *  })
- *  h.p([...css(type({ role: 'Read' }))], [text])
+ *  h.p.pipe(css(type({ role: 'Read' }))).children(text)
  *  ``` */
 export const type = <const Roles extends Readonly<Record<string, Text>>>(
   grid: Grid<number, number>,

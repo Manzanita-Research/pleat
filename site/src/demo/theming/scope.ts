@@ -1,5 +1,4 @@
 import { Schema } from 'effect'
-import type { Attribute, HtmlBuilder } from 'foldkit/html'
 
 // The three axes a scope chooses. They live in the Model like any
 // other choice.
@@ -26,14 +25,12 @@ export type Scope = typeof Scope.Type
 // A scope sets all three on one element. Aliases resolve where they
 // are declared, so a nested scope that changed only its brand would
 // leave the semantic colors it inherited pointing at the old one.
-export const scopeAttributes = <Message>(
-  h: HtmlBuilder<Message>,
-  scope: Scope,
-): ReadonlyArray<Attribute<Message>> => [
-  h.DataAttribute('ds-mode', scope.mode),
-  h.DataAttribute('ds-brand', scope.brand),
-  h.DataAttribute('ds-density', scope.density),
-]
+// Pass the result to a builder's .attrs(...).
+export const scopeAttributes = (scope: Scope) => ({
+  'data-ds-mode': scope.mode,
+  'data-ds-brand': scope.brand,
+  'data-ds-density': scope.density,
+})
 
 // A panel that reads as the opposite of its surroundings.
 export const inverted = (scope: Scope): Scope => ({

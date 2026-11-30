@@ -1,10 +1,12 @@
-import { Cause, Effect, Exit, Option } from 'effect'
-import type { Html, HtmlBuilder } from 'foldkit/html'
+import { Cause, Effect, Exit, Option, Schema } from 'effect'
 
+import { UiSchema, type View } from '@effect/ui'
+import { Html } from '@effect/ui/html'
 import { Style, type Theme, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
-import { codeBlock } from '../code.ts'
+import { BrandPreset, brandPresetSource } from '../brandPresets.ts'
+import { CodeBlock } from '../code.ts'
 import * as Components from '../demo/theming/components.ts'
 import componentsSource from '../demo/theming/components.ts?raw'
 import { branded, decodeBrand } from '../demo/theming/decode.ts'
@@ -12,24 +14,31 @@ import decodeModuleSource from '../demo/theming/decode.ts?raw'
 import * as Hardcoded from '../demo/theming/hardcoded.ts'
 import hardcodedSource from '../demo/theming/hardcoded.ts?raw'
 import {
-  type Brand,
-  type Density,
-  type Mode,
-  type Scope,
+  Brand,
+  Density,
+  Mode,
+  Scope,
   inverted,
   scopeAttributes,
 } from '../demo/theming/scope.ts'
 import scopeSource from '../demo/theming/scope.ts?raw'
-import shapeSource from '../demo/theming/shape.ts?raw'
 import '../demo/theming/themes.ts'
+import shapeSource from '../demo/theming/shape.ts?raw'
 import themesSource from '../demo/theming/themes.ts?raw'
 import { contrastPairs, semantic } from '../demo/theming/tokens.ts'
 import tokensSource from '../demo/theming/tokens.ts?raw'
 import * as Design from '../design.ts'
-import { type BrandPreset, Message, type Model } from '../message.ts'
-import { articleStyle, pageIntro } from './guide.ts'
-import { bullets, paragraph, rich, section, subsection } from './prose.ts'
-import { shapeWorkbench } from './themingShape.ts'
+import { PageIntro, articleStyle } from './guide.ts'
+import { Bullets, Paragraph, Rich, Section, Subsection } from './prose.ts'
+import {
+  LIGHT_FIELDS,
+  Light,
+  LightColor,
+  LightPreset,
+  type ShapeMessages,
+  ShapeWorkbench,
+  lightPreset,
+} from './themingShape.ts'
 
 const { color, font, radius, space, text } = Design.tokens
 
@@ -232,190 +241,206 @@ const scopeLabel = (scope: Scope): string =>
 
 const otherBrand = (brand: Brand): Brand => (brand === 'Harbor' ? 'Orchard' : 'Harbor')
 
+// MODEL
+
+/** The theming page's state: the scope the controls chose, the brand JSON in the
+ *  decoder, and the light in the shape workbench, each with the example it came from, if
+ *  it is still unedited. */
+export const ThemingModel = Schema.Struct({
+  scope: Scope,
+  brandPreset: Schema.Option(BrandPreset),
+  brandSource: Schema.String,
+  light: Light,
+  lightPreset: Schema.Option(LightPreset),
+})
+/** The theming page's state. */
+export type ThemingModel = typeof ThemingModel.Type
+
+// MESSAGE
+
+/** What a reader does on the theming page. */
+export const ThemingMessage = UiSchema.TaggedEnum({
+  SelectedMode: { mode: Mode },
+  SelectedBrand: { brand: Brand },
+  SelectedDensity: { density: Density },
+  ClickedBrandPreset: { preset: BrandPreset },
+  UpdatedBrandSource: { source: Schema.String },
+  UpdatedLightColor: { color: LightColor, value: Schema.String },
+  UpdatedToneLightness: { lightness: Schema.Number },
+  UpdatedToneChroma: { chroma: Schema.Number },
+  ClickedLightPreset: { preset: LightPreset },
+})
+/** What a reader does on the theming page. */
+export type ThemingMessage = typeof ThemingMessage.Type
+
+type H = Html.H<ThemingMessage>
+
 // DEMO
 
 type Kit = typeof Components
 
-const sampleView = (kit: Kit, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [...css(kit.card)],
-    [
-      h.div(
-        [...css(sample)],
-        [
-          h.span([...css(kit.badge({ tone: 'Accent' }))], ['Admin']),
-          h.span([...css(kit.badge({ tone: 'Success' }))], ['3 seats left']),
-          h.span([...css(kit.badge({ tone: 'Danger' }))], ['Overdue']),
-          h.span([...css(kit.badge({ tone: 'Neutral' }))], ['Draft']),
-        ],
+const SampleView = <M>(h: Html.H<M>, kit: Kit) =>
+  h.div.pipe(css(kit.card)).children(
+    h.div
+      .pipe(css(sample))
+      .children(
+        h.span.pipe(css(kit.badge({ tone: 'Accent' }))).children('Admin'),
+        h.span.pipe(css(kit.badge({ tone: 'Success' }))).children('3 seats left'),
+        h.span.pipe(css(kit.badge({ tone: 'Danger' }))).children('Overdue'),
+        h.span.pipe(css(kit.badge({ tone: 'Neutral' }))).children('Draft'),
       ),
-      h.h3([...css(kit.cardTitle)], ['Invite a teammate']),
-      h.p(
-        [...css(kit.cardBody)],
-        ['They get access to every project in this workspace.'],
+    h.h3.pipe(css(kit.cardTitle)).children('Invite a teammate'),
+    h.p
+      .pipe(css(kit.cardBody))
+      .children('They get access to every project in this workspace.'),
+    h.label
+      .pipe(css(kit.label))
+      .children(
+        'Email',
+        h.input
+          .attr('type', 'email')
+          .attr('placeholder', 'name@company.com')
+          .pipe(css(kit.input)),
       ),
-      h.label(
-        [...css(kit.label)],
-        [
-          'Email',
-          h.input([
-            h.Type('email'),
-            h.Placeholder('name@company.com'),
-            ...css(kit.input),
-          ]),
-        ],
-      ),
-      h.div(
-        [...css(sample)],
-        [
-          h.button(
-            [h.Type('button'), ...css(kit.button({ tone: 'Primary' }))],
-            ['Send invite'],
-          ),
-          h.button(
-            [h.Type('button'), ...css(kit.button({ tone: 'Secondary' }))],
-            ['Cancel'],
-          ),
-          h.button(
-            [h.Type('button'), ...css(kit.button({ tone: 'Danger' }))],
-            ['Remove'],
-          ),
-        ],
-      ),
-    ],
+    h.div.pipe(css(sample)).children(
+      h.button
+        .attr('type', 'button')
+        .pipe(css(kit.button({ tone: 'Primary' })))
+        .children('Send invite'),
+      h.button
+        .attr('type', 'button')
+        .pipe(css(kit.button({ tone: 'Secondary' })))
+        .children('Cancel'),
+      h.button
+        .attr('type', 'button')
+        .pipe(css(kit.button({ tone: 'Danger' })))
+        .children('Remove'),
+    ),
   )
 
-const segmentControl = <A extends string>(
-  h: HtmlBuilder<Message>,
+const SegmentControl = <A extends string>(
+  h: H,
   title: string,
   options: ReadonlyArray<readonly [A, string]>,
   current: A,
-  toMessage: (value: A) => Message,
-): Html =>
-  h.div(
-    [...css(controlGroup)],
-    [
-      h.span([...css(caption)], [title]),
-      h.div(
-        [h.Role('group'), h.AriaLabel(title), ...css(Design.segment)],
+  toMessage: (value: A) => ThemingMessage,
+) =>
+  h.div.pipe(css(controlGroup)).children(
+    h.span.pipe(css(caption)).children(title),
+    h.div
+      .attr('role', 'group')
+      .attr('aria-label', title)
+      .pipe(css(Design.segment))
+      .children(
         options.map(([value, label]) =>
-          h.button(
-            [
-              h.Type('button'),
-              h.AriaPressed(value === current ? 'true' : 'false'),
-              h.OnClick(toMessage(value)),
-              ...css(Design.segmentButton),
-            ],
-            [label],
-          ),
+          h.button
+            .attr('type', 'button')
+            .attr('aria-pressed', value === current ? 'true' : 'false')
+            .on('click', toMessage(value))
+            .pipe(css(Design.segmentButton))
+            .children(label),
         ),
       ),
-    ],
   )
 
-const controlsView = (scope: Scope, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [...css(controls)],
-    [
-      segmentControl(h, 'Mode', MODES, scope.mode, mode =>
-        Message.SelectedMode({ mode }),
-      ),
-      segmentControl(h, 'Brand', BRANDS, scope.brand, brand =>
-        Message.SelectedBrand({ brand }),
-      ),
-      segmentControl(h, 'Density', DENSITIES, scope.density, density =>
-        Message.SelectedDensity({ density }),
-      ),
-    ],
+const ControlsView = (h: H, scope: Scope) =>
+  h.div.pipe(css(controls)).children(
+    SegmentControl(h, 'Mode', MODES, scope.mode, mode =>
+      ThemingMessage.SelectedMode({ mode }),
+    ),
+    SegmentControl(h, 'Brand', BRANDS, scope.brand, brand =>
+      ThemingMessage.SelectedBrand({ brand }),
+    ),
+    SegmentControl(h, 'Density', DENSITIES, scope.density, density =>
+      ThemingMessage.SelectedDensity({ density }),
+    ),
   )
 
-const demoView = (scope: Scope, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [...css(wide)],
-    [
-      controlsView(scope, h),
-      h.div(
-        [...css(stage)],
-        [
-          h.div(
-            [...css(panel)],
-            [
-              h.span([...css(caption)], ['components.ts: written against tokens']),
-              h.div(
-                [...scopeAttributes(h, scope), ...css(Components.scopeRoot, scopeFrame)],
-                [sampleView(Components, h)],
-              ),
-            ],
-          ),
-          h.div(
-            [...css(panel)],
-            [
-              h.span([...css(caption)], ['hardcoded.ts: values written in place']),
-              h.div(
-                [...css(Hardcoded.scopeRoot, scopeFrame)],
-                [sampleView(Hardcoded, h)],
-              ),
-            ],
-          ),
-        ],
-      ),
-    ],
-  )
+const DemoView = (h: H, scope: Scope) =>
+  h.div
+    .pipe(css(wide))
+    .children(
+      ControlsView(h, scope),
+      h.div
+        .pipe(css(stage))
+        .children(
+          h.div
+            .pipe(css(panel))
+            .children(
+              h.span.pipe(css(caption)).children('components.ts: written against tokens'),
+              h.div
+                .attrs(scopeAttributes(scope))
+                .pipe(css(Components.scopeRoot, scopeFrame))
+                .children(SampleView(h, Components)),
+            ),
+          h.div
+            .pipe(css(panel))
+            .children(
+              h.span.pipe(css(caption)).children('hardcoded.ts: values written in place'),
+              h.div
+                .pipe(css(Hardcoded.scopeRoot, scopeFrame))
+                .children(SampleView(h, Hardcoded)),
+            ),
+        ),
+    )
 
-const nestedLevel = (
+const NestedLevel = <M, C extends View.Children<M>>(
+  h: Html.H<M>,
   scope: Scope,
-  h: HtmlBuilder<Message>,
-  children: ReadonlyArray<Html>,
-): Html =>
-  h.div(
-    [...scopeAttributes(h, scope), ...css(Components.scopeRoot, nest)],
-    [
-      h.span([...css(caption, Style.make({ color: 'inherit' }))], [scopeLabel(scope)]),
-      ...children,
-    ],
-  )
+  children: C,
+) =>
+  h.div
+    .attrs(scopeAttributes(scope))
+    .pipe(css(Components.scopeRoot, nest))
+    .children(
+      h.span
+        .pipe(css(caption, Style.make({ color: 'inherit' })))
+        .children(scopeLabel(scope)),
+      children,
+    )
 
-const nestedView = (scope: Scope, h: HtmlBuilder<Message>): Html => {
+const NestedView = <M>(h: Html.H<M>, scope: Scope) => {
   const panelScope: Scope = { ...inverted(scope), density: 'Compact' }
   const calloutScope: Scope = {
     ...inverted(panelScope),
     brand: otherBrand(scope.brand),
   }
-  const buttons = h.div(
-    [...css(sample)],
-    [
-      h.button(
-        [h.Type('button'), ...css(Components.button({ tone: 'Primary' }))],
-        ['Save'],
-      ),
-      h.button([h.Type('button'), ...css(Components.button({}))], ['Cancel']),
-      h.span([...css(Components.badge({ tone: 'Accent' }))], ['New']),
-    ],
-  )
-  return nestedLevel(scope, h, [
-    buttons,
-    nestedLevel(panelScope, h, [buttons, nestedLevel(calloutScope, h, [buttons])]),
+  const Buttons = () =>
+    h.div.pipe(css(sample)).children(
+      h.button
+        .attr('type', 'button')
+        .pipe(css(Components.button({ tone: 'Primary' })))
+        .children('Save'),
+      h.button
+        .attr('type', 'button')
+        .pipe(css(Components.button({})))
+        .children('Cancel'),
+      h.span.pipe(css(Components.badge({ tone: 'Accent' }))).children('New'),
+    )
+  return NestedLevel(h, scope, [
+    Buttons(),
+    NestedLevel(h, panelScope, [Buttons(), NestedLevel(h, calloutScope, [Buttons()])]),
   ])
 }
 
-const pairsView = (scope: Scope, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [...scopeAttributes(h, scope), ...css(Components.scopeRoot, scopeFrame)],
-    [
-      h.div(
-        [...css(swatches)],
-        PAIRS.map(pair =>
-          h.div(
-            [...css(pair.style)],
-            [
-              h.span([...css(swatchSample)], ['Aa']),
-              h.span([...css(swatchName)], [pair.name]),
-            ],
+const PairsView = <M>(h: Html.H<M>, scope: Scope) =>
+  h.div
+    .attrs(scopeAttributes(scope))
+    .pipe(css(Components.scopeRoot, scopeFrame))
+    .children(
+      h.div
+        .pipe(css(swatches))
+        .children(
+          PAIRS.map(pair =>
+            h.div
+              .pipe(css(pair.style))
+              .children(
+                h.span.pipe(css(swatchSample)).children('Aa'),
+                h.span.pipe(css(swatchName)).children(pair.name),
+              ),
           ),
         ),
-      ),
-    ],
-  )
+    )
 
 // DECODING
 
@@ -446,77 +471,58 @@ const BRAND_PRESETS: ReadonlyArray<readonly [BrandPreset, string]> = [
   ['WrongKind', 'A word where a length goes'],
 ]
 
-const decodedView = (model: Model, h: HtmlBuilder<Message>): Html => {
-  const decoded = decodeBrandSource(model.theming.brandSource)
+const DecodedView = <M>(h: Html.H<M>, model: ThemingModel) => {
+  const decoded = decodeBrandSource(model.brandSource)
   return decoded._tag === 'Brand'
-    ? h.div(
-        [...css(result)],
-        [
-          h.span([...css(caption)], ['Decoded and applied to this scope']),
-          h.div(
-            [
-              ...scopeAttributes(h, model.theming.scope),
-              ...branded(decoded.theme, Components.scopeRoot, scopeFrame),
-            ],
-            [sampleView(Components, h)],
-          ),
-        ],
+    ? h.div.pipe(css(result)).children(
+        h.span.pipe(css(caption)).children('Decoded and applied to this scope'),
+        h.div
+          .attrs(scopeAttributes(model.scope))
+          .pipe(branded(decoded.theme, Components.scopeRoot, scopeFrame))
+          .children(SampleView(h, Components)),
       )
-    : h.div(
-        [...css(result)],
-        [
-          h.span([...css(caption)], ['Rejected before it became CSS']),
-          h.pre([h.Role('status'), ...css(problem)], [decoded.message]),
-        ],
-      )
+    : h.div
+        .pipe(css(result))
+        .children(
+          h.span.pipe(css(caption)).children('Rejected before it became CSS'),
+          h.pre.attr('role', 'status').pipe(css(problem)).children(decoded.message),
+        )
 }
 
-const decodeWorkbench = (model: Model, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [...css(wide)],
-    [
-      h.div(
-        [
-          h.Role('group'),
-          h.AriaLabel('Example brand input'),
-          ...css(Design.row(space[2])),
-        ],
+const DecodeWorkbench = (h: H, model: ThemingModel) =>
+  h.div.pipe(css(wide)).children(
+    h.div
+      .attr('role', 'group')
+      .attr('aria-label', 'Example brand input')
+      .pipe(css(Design.row(space[2])))
+      .children(
         BRAND_PRESETS.map(([preset, title]) =>
-          h.button(
-            [
-              h.Type('button'),
-              h.AriaPressed(
-                Option.contains(model.theming.brandPreset, preset) ? 'true' : 'false',
-              ),
-              h.OnClick(Message.ClickedBrandPreset({ preset })),
-              ...css(
-                Design.button({ size: 'Small', tone: 'Quiet' }),
-                Design.segmentButton,
-              ),
-            ],
-            [title],
-          ),
+          h.button
+            .attr('type', 'button')
+            .attr(
+              'aria-pressed',
+              Option.contains(model.brandPreset, preset) ? 'true' : 'false',
+            )
+            .on('click', ThemingMessage.ClickedBrandPreset({ preset }))
+            .pipe(
+              css(Design.button({ size: 'Small', tone: 'Quiet' }), Design.segmentButton),
+            )
+            .children(title),
         ),
       ),
-      h.div(
-        [...css(workbench)],
-        [
-          h.label(
-            [...css(result)],
-            [
-              h.span([...css(caption)], ['Brand from a settings API (editable)']),
-              h.textarea([
-                h.Value(model.theming.brandSource),
-                h.Spellcheck(false),
-                h.OnInput(source => Message.UpdatedBrandSource({ source })),
-                ...css(editor),
-              ]),
-            ],
-          ),
-          decodedView(model, h),
-        ],
+    h.div.pipe(css(workbench)).children(
+      h.label.pipe(css(result)).children(
+        h.span.pipe(css(caption)).children('Brand from a settings API (editable)'),
+        h.textarea
+          .value(model.brandSource)
+          .attr('spellcheck', 'false')
+          .on('input', ({ value }) =>
+            ThemingMessage.UpdatedBrandSource({ source: value }),
+          )
+          .pipe(css(editor)),
       ),
-    ],
+      DecodedView(h, model),
+    ),
   )
 
 // COSTS
@@ -550,187 +556,228 @@ const COSTS: ReadonlyArray<readonly [change: string, hardcoded: string, tokens: 
     ],
   ]
 
-const costTable = (h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [...css(tableFrame)],
-    [
-      h.table(
-        [...css(table)],
-        [
+const CostTable = <M>(h: Html.H<M>) =>
+  h.div
+    .pipe(css(tableFrame))
+    .children(
+      h.table
+        .pipe(css(table))
+        .children(
           h.thead(
-            [],
-            [
-              h.tr(
-                [],
-                ['When the design changes', 'Hardcoded', 'Tokens'].map(title =>
-                  h.th([h.Scope('col'), ...css(headerCell)], [title]),
-                ),
-              ),
-            ],
-          ),
-          h.tbody(
-            [],
-            COSTS.map(([change, hardcoded, tokens]) =>
-              h.tr(
-                [],
-                [
-                  h.th([h.Scope('row'), ...css(cell)], [change]),
-                  h.td([...css(cell, Design.muted)], [hardcoded]),
-                  h.td([...css(cell)], rich(h, tokens)),
-                ],
+            h.tr(
+              ['When the design changes', 'Hardcoded', 'Tokens'].map(title =>
+                h.th.attr('scope', 'col').pipe(css(headerCell)).children(title),
               ),
             ),
           ),
-        ],
-      ),
-    ],
-  )
+          h.tbody(
+            COSTS.map(([change, hardcoded, tokens]) =>
+              h.tr(
+                h.th.attr('scope', 'row').pipe(css(cell)).children(change),
+                h.td.pipe(css(cell, Design.muted)).children(hardcoded),
+                h.td.pipe(css(cell)).children(Rich(h, tokens)),
+              ),
+            ),
+          ),
+        ),
+    )
 
 // VIEW
 
-export const themingView = (model: Model, h: HtmlBuilder<Message>): Html => {
-  const { scope } = model.theming
-  return h.article(
-    [...css(articleStyle)],
-    [
-      pageIntro(
-        h,
-        'Theming',
-        'Build a design system, not a pile of values',
-        'Tokens in three layers, themes that fill them, and components that only know what a value is for. Change the mode, the brand, or the density, and nothing in a component changes.',
-      ),
-      section(h, 'try', 'The same components, twice', [
-        paragraph(
+const INITIAL_BRAND_PRESET: BrandPreset = 'Valid'
+const INITIAL_LIGHT_PRESET: LightPreset = 'Paper'
+
+const SHAPE_MESSAGES = {
+  clickedPreset: preset => ThemingMessage.ClickedLightPreset({ preset }),
+  updatedColor: (color, value) => ThemingMessage.UpdatedLightColor({ color, value }),
+  updatedLightness: lightness => ThemingMessage.UpdatedToneLightness({ lightness }),
+  updatedChroma: chroma => ThemingMessage.UpdatedToneChroma({ chroma }),
+} satisfies ShapeMessages<ThemingMessage>
+
+/** The theming page: layered tokens, themes, scopes, and brands decoded at runtime. */
+export const ThemingPage = Html.component({
+  name: 'ThemingPage',
+  model: ThemingModel,
+  message: ThemingMessage,
+}).make({
+  init: () => ({
+    scope: { mode: 'Light', brand: 'Harbor', density: 'Comfortable' },
+    brandPreset: Option.some(INITIAL_BRAND_PRESET),
+    brandSource: brandPresetSource(INITIAL_BRAND_PRESET),
+    light: lightPreset(INITIAL_LIGHT_PRESET),
+    lightPreset: Option.some(INITIAL_LIGHT_PRESET),
+  }),
+  update: {
+    SelectedMode: ($, { mode }) => $.evolve({ scope: scope => ({ ...scope, mode }) }),
+    SelectedBrand: ($, { brand }) => $.evolve({ scope: scope => ({ ...scope, brand }) }),
+    SelectedDensity: ($, { density }) =>
+      $.evolve({ scope: scope => ({ ...scope, density }) }),
+    ClickedBrandPreset: ($, { preset }) =>
+      $.evolve({
+        brandPreset: Option.some(preset),
+        brandSource: brandPresetSource(preset),
+      }),
+    UpdatedBrandSource: ($, { source }) =>
+      $.evolve({ brandPreset: Option.none(), brandSource: source }),
+    UpdatedLightColor: ($, { color, value }) =>
+      $.evolve({
+        light: light => ({ ...light, [LIGHT_FIELDS[color]]: value }),
+        lightPreset: Option.none(),
+      }),
+    UpdatedToneLightness: ($, { lightness }) =>
+      $.evolve({
+        light: light => ({ ...light, tone: { ...light.tone, lightness } }),
+        lightPreset: Option.none(),
+      }),
+    UpdatedToneChroma: ($, { chroma }) =>
+      $.evolve({
+        light: light => ({ ...light, tone: { ...light.tone, chroma } }),
+        lightPreset: Option.none(),
+      }),
+    ClickedLightPreset: ($, { preset }) =>
+      $.evolve({ light: lightPreset(preset), lightPreset: Option.some(preset) }),
+  },
+  view: (h, model) =>
+    h.article
+      .pipe(css(articleStyle))
+      .children(
+        PageIntro(
           h,
-          'Both panels render the same card with the same markup. The left one reads tokens; the right one has its values written in place. They start out identical. Change the design and see which one follows.',
+          'Theming',
+          'Build a design system, not a pile of values',
+          'Tokens in three layers, themes that fill them, and components that only know what a value is for. Change the mode, the brand, or the density, and nothing in a component changes.',
         ),
-      ]),
-      demoView(scope, h),
-      section(h, 'layers', 'Three layers of tokens', [
-        paragraph(
-          h,
-          'A design system needs more than a list of colors. Pleat’s `Token.make` takes any tree of kinds, so the layers are just three trees:',
-        ),
-        bullets(h, [
-          '**Primitives** are the palette: color ramps, a spacing scale, radii, type sizes, typefaces, shadows. They are the only layer with literal values, and no component reads them.',
-          '**Semantic tokens** say what a value is for: `surface`, `text`, `textMuted`, `accent`, `onAccent`, `danger`, `spacing.inset`, `typography.title`. Components read only these.',
-          '**Component tokens** are the few knobs one component owns, such as `button.radius`, so every button can change without every control changing.',
-        ]),
-        paragraph(
-          h,
-          'Text colors and the backgrounds they sit on come in named pairs: `text` on `surface`, `onAccent` on `accent`, `onDangerSoft` on `dangerSoft`. The file lists them in `contrastPairs`, so a contrast check can walk them in every mode.',
-        ),
-        codeBlock(h, tokensSource, 'tokens.ts'),
-      ]),
-      section(h, 'themes', 'Themes fill each layer', [
-        paragraph(
-          h,
-          'A theme can cover any tree of tokens, and a value can be another token. That gives each layer its own themes, and each theme a small job:',
-        ),
-        bullets(h, [
-          '**Brands** give the primitives values. Harbor is the base; Orchard is `Theme.extend(harbor, …)` with a new ramp, rounder corners, and a serif for titles.',
-          '**Modes** point semantic colors at primitives. Dark and high contrast extend light, so each one lists only what differs.',
-          '**Densities** point semantic spacing and type at different steps of the scales.',
-          '**The system theme** holds aliases that never change, such as `button.radius` → `shape.control` → `radius.md`.',
-        ]),
-        paragraph(
-          h,
-          '`Global.theme` applies each one at an attribute selector. Because an alias resolves wherever it is declared, a brand changes `brand[600]` and `accent` follows in every mode, with nothing written twice. Aliases are checked by kind, so pointing `surface` at a spacing step is a type error.',
-        ),
-        codeBlock(h, themesSource, 'themes.ts'),
-      ]),
-      section(h, 'components', 'Components read only semantic tokens', [
-        paragraph(
-          h,
-          `Here are the two files behind the panels above. They have the same structure. The difference is where the values live. \`hardcoded.ts\` has ${HARDCODED_COLORS} color literals. \`components.ts\` has ${TOKEN_COLORS}.`,
-        ),
-      ]),
-      h.div(
-        [...css(codePair)],
-        [
-          h.div([...css(scroller)], [codeBlock(h, componentsSource, 'components.ts')]),
-          h.div([...css(scroller)], [codeBlock(h, hardcodedSource, 'hardcoded.ts')]),
-        ],
-      ),
-      h.div(
-        [...css(Design.prose)],
-        [
-          paragraph(
+        Section(h, 'try', 'The same components, twice', [
+          Paragraph(
             h,
-            'The hardcoded version is not wrong today. It costs more each time the design moves:',
+            'Both panels render the same card with the same markup. The left one reads tokens; the right one has its values written in place. They start out identical. Change the design and see which one follows.',
           ),
-          costTable(h),
-        ],
-      ),
-      section(h, 'scopes', 'Scoped and nested themes', [
-        paragraph(
-          h,
-          'A scope is an element with the three attributes. Everything under it reads that scope’s values, and scopes nest: a dark panel on a light page is a scope inside a scope.',
-        ),
-        paragraph(
-          h,
-          'The page scope below follows the controls at the top. Inside it, a panel inverts the mode and turns compact, and inside that, a callout inverts again and switches brand. One component definition renders all three.',
-        ),
-      ]),
-      nestedView(scope, h),
-      h.div(
-        [...css(Design.prose)],
-        [
-          subsection(h, 'Set every axis on a scope', [
-            paragraph(
+        ]),
+        DemoView(h, model.scope),
+        Section(h, 'layers', 'Three layers of tokens', [
+          Paragraph(
+            h,
+            'A design system needs more than a list of colors. Pleat’s `Token.make` takes any tree of kinds, so the layers are just three trees:',
+          ),
+          Bullets(h, [
+            '**Primitives** are the palette: color ramps, a spacing scale, radii, type sizes, typefaces, shadows. They are the only layer with literal values, and no component reads them.',
+            '**Semantic tokens** say what a value is for: `surface`, `text`, `textMuted`, `accent`, `onAccent`, `danger`, `spacing.inset`, `typography.title`. Components read only these.',
+            '**Component tokens** are the few knobs one component owns, such as `button.radius`, so every button can change without every control changing.',
+          ]),
+          Paragraph(
+            h,
+            'Text colors and the backgrounds they sit on come in named pairs: `text` on `surface`, `onAccent` on `accent`, `onDangerSoft` on `dangerSoft`. The file lists them in `contrastPairs`, so a contrast check can walk them in every mode.',
+          ),
+          CodeBlock(h, tokensSource, 'tokens.ts'),
+        ]),
+        Section(h, 'themes', 'Themes fill each layer', [
+          Paragraph(
+            h,
+            'A theme can cover any tree of tokens, and a value can be another token. That gives each layer its own themes, and each theme a small job:',
+          ),
+          Bullets(h, [
+            '**Brands** give the primitives values. Harbor is the base; Orchard is `Theme.extend(harbor, …)` with a new ramp, rounder corners, and a serif for titles.',
+            '**Modes** point semantic colors at primitives. Dark and high contrast extend light, so each one lists only what differs.',
+            '**Densities** point semantic spacing and type at different steps of the scales.',
+            '**The system theme** holds aliases that never change, such as `button.radius` → `shape.control` → `radius.md`.',
+          ]),
+          Paragraph(
+            h,
+            '`Global.theme` applies each one at an attribute selector. Because an alias resolves wherever it is declared, a brand changes `brand[600]` and `accent` follows in every mode, with nothing written twice. Aliases are checked by kind, so pointing `surface` at a spacing step is a type error.',
+          ),
+          CodeBlock(h, themesSource, 'themes.ts'),
+        ]),
+        Section(h, 'components', 'Components read only semantic tokens', [
+          Paragraph(
+            h,
+            `Here are the two files behind the panels above. They have the same structure. The difference is where the values live. \`hardcoded.ts\` has ${HARDCODED_COLORS} color literals. \`components.ts\` has ${TOKEN_COLORS}.`,
+          ),
+        ]),
+        h.div
+          .pipe(css(codePair))
+          .children(
+            h.div
+              .pipe(css(scroller))
+              .children(CodeBlock(h, componentsSource, 'components.ts')),
+            h.div
+              .pipe(css(scroller))
+              .children(CodeBlock(h, hardcodedSource, 'hardcoded.ts')),
+          ),
+        h.div
+          .pipe(css(Design.prose))
+          .children(
+            Paragraph(
               h,
-              'Custom properties resolve `var()` where they are declared, and descendants inherit the result. If a nested scope set only a new brand, the semantic `accent` it inherited would still hold the outer brand’s color. Setting all three attributes on every scope re-declares every alias there, so they resolve against the scope’s own values. `scopeAttributes` makes that the only way to write one.',
+              'The hardcoded version is not wrong today. It costs more each time the design moves:',
             ),
-            codeBlock(h, scopeSource, 'scope.ts'),
-          ]),
-        ],
+            CostTable(h),
+          ),
+        Section(h, 'scopes', 'Scoped and nested themes', [
+          Paragraph(
+            h,
+            'A scope is an element with the three attributes. Everything under it reads that scope’s values, and scopes nest: a dark panel on a light page is a scope inside a scope.',
+          ),
+          Paragraph(
+            h,
+            'The page scope below follows the controls at the top. Inside it, a panel inverts the mode and turns compact, and inside that, a callout inverts again and switches brand. One component definition renders all three.',
+          ),
+        ]),
+        NestedView(h, model.scope),
+        h.div
+          .pipe(css(Design.prose))
+          .children(
+            Subsection(h, 'Set every axis on a scope', [
+              Paragraph(
+                h,
+                'Custom properties resolve `var()` where they are declared, and descendants inherit the result. If a nested scope set only a new brand, the semantic `accent` it inherited would still hold the outer brand’s color. Setting all three attributes on every scope re-declares every alias there, so they resolve against the scope’s own values. `scopeAttributes` makes that the only way to write one.',
+              ),
+              CodeBlock(h, scopeSource, 'scope.ts'),
+            ]),
+          ),
+        Section(h, 'decode', 'Themes from outside the program', [
+          Paragraph(
+            h,
+            'Some themes arrive at runtime: a customer’s brand from a settings API, or a palette a language model proposes. `Theme.decodePartial` checks each value it is given against its token’s kind and fails with a `SchemaError` that names the path, so a bad value never becomes CSS. It is the same closed-world idea as [generative interfaces](/generative): outside input can choose values, never write rules.',
+          ),
+          CodeBlock(h, decodeModuleSource, 'decode.ts'),
+          Paragraph(
+            h,
+            'Edit the JSON or pick an example. A valid brand is applied inline to one scope, and every semantic alias below it follows, in whichever mode the controls at the top have chosen.',
+          ),
+        ]),
+        DecodeWorkbench(h, model),
+        Section(h, 'contrast', 'Contrast pairs', [
+          Paragraph(
+            h,
+            'Every pair in `contrastPairs`, rendered in the scope chosen at the top. Switch modes to see each pair hold up, or not.',
+          ),
+        ]),
+        PairsView(h, model.scope),
+        Section(h, 'shapes', 'Shapes: provide the values last', [
+          Paragraph(
+            h,
+            'A theme holds values. A shape holds the operations that make them: how each token is derived from a few others, before any of those exist. The values are provided later, the way an Effect `Layer` gets what it needs through `Layer.provide`. One shape can take many palettes.',
+          ),
+          Paragraph(
+            h,
+            'Below, a light is four colors and a tone. The shape lays ink over the ground for the panel and the rule, fades ink until it reads at APCA Lc 60 for muted text, picks whichever of ground or ink reads best on the dye, and makes four kind inks from one lightness and chroma. `Paint` does the arithmetic in JavaScript, so the built theme holds hex values that an editor theme or a contrast check can read as well as a browser.',
+          ),
+          CodeBlock(h, shapeSource, 'shape.ts'),
+          Paragraph(
+            h,
+            'Change any of the five values. The shape runs again and the theme is bound to the panel with `Theme.bindings`. Each swatch shows its value and its APCA contrast with what it pairs with: ink for the ground, panel, and rule, the dye for onDye, and the ground for the rest.',
+          ),
+        ]),
+        ShapeWorkbench(h, model.light, model.lightPreset, SHAPE_MESSAGES),
+        h.div
+          .pipe(css(Design.prose))
+          .children(
+            Bullets(h, [
+              '`Shape.build` takes only a shape that needs nothing more, so a missing light is a type error, not a blank page.',
+              '`Shape.provide` keeps the light to itself: the theme declares the roles, and an alias to the light becomes its value. `Shape.provideMerge` declares both.',
+              'A shape that reads and writes the same tree is a transformation, such as a density that scales the spacing or a brand that turns a hue. Provide it a light and you get the transformed light.',
+              '`Shape.decode` checks a light from outside the program against each token’s kind before anything is derived from it.',
+            ]),
+          ),
       ),
-      section(h, 'decode', 'Themes from outside the program', [
-        paragraph(
-          h,
-          'Some themes arrive at runtime: a customer’s brand from a settings API, or a palette a language model proposes. `Theme.decodePartial` checks each value it is given against its token’s kind and fails with a `SchemaError` that names the path, so a bad value never becomes CSS. It is the same closed-world idea as [generative interfaces](/generative): outside input can choose values, never write rules.',
-        ),
-        codeBlock(h, decodeModuleSource, 'decode.ts'),
-        paragraph(
-          h,
-          'Edit the JSON or pick an example. A valid brand is applied inline to one scope, and every semantic alias below it follows, in whichever mode the controls at the top have chosen.',
-        ),
-      ]),
-      decodeWorkbench(model, h),
-      section(h, 'contrast', 'Contrast pairs', [
-        paragraph(
-          h,
-          'Every pair in `contrastPairs`, rendered in the scope chosen at the top. Switch modes to see each pair hold up, or not.',
-        ),
-      ]),
-      pairsView(scope, h),
-      section(h, 'shapes', 'Shapes: provide the values last', [
-        paragraph(
-          h,
-          'A theme holds values. A shape holds the operations that make them: how each token is derived from a few others, before any of those exist. The values are provided later, the way an Effect `Layer` gets what it needs through `Layer.provide`. One shape can take many palettes.',
-        ),
-        paragraph(
-          h,
-          'Below, a light is four colors and a tone. The shape lays ink over the ground for the panel and the rule, fades ink until it reads at APCA Lc 60 for muted text, picks whichever of ground or ink reads best on the dye, and makes four kind inks from one lightness and chroma. `Paint` does the arithmetic in JavaScript, so the built theme holds hex values that an editor theme or a contrast check can read as well as a browser.',
-        ),
-        codeBlock(h, shapeSource, 'shape.ts'),
-        paragraph(
-          h,
-          'Change any of the five values. The shape runs again and the theme is bound to the panel with `Theme.bindings`. Each swatch shows its value and its APCA contrast with what it pairs with: ink for the ground, panel, and rule, the dye for onDye, and the ground for the rest.',
-        ),
-      ]),
-      shapeWorkbench(model, h),
-      h.div(
-        [...css(Design.prose)],
-        [
-          bullets(h, [
-            '`Shape.build` takes only a shape that needs nothing more, so a missing light is a type error, not a blank page.',
-            '`Shape.provide` keeps the light to itself: the theme declares the roles, and an alias to the light becomes its value. `Shape.provideMerge` declares both.',
-            'A shape that reads and writes the same tree is a transformation, such as a density that scales the spacing or a brand that turns a hue. Provide it a light and you get the transformed light.',
-            '`Shape.decode` checks a light from outside the program against each token’s kind before anything is derived from it.',
-          ]),
-        ],
-      ),
-    ],
-  )
-}
+})

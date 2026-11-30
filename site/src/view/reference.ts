@@ -1,12 +1,10 @@
-import type { Html, HtmlBuilder } from 'foldkit/html'
-
+import type { Html } from '@effect/ui/html'
 import { Style, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
 import * as Design from '../design.ts'
-import type { Message } from '../message.ts'
-import { articleStyle, pageIntro } from './guide.ts'
-import { onThisPage, rich } from './prose.ts'
+import { PageIntro, articleStyle } from './guide.ts'
+import { OnThisPage, Rich } from './prose.ts'
 
 const { color, font, space, text } = Design.tokens
 
@@ -78,12 +76,20 @@ const MODULES: ReadonlyArray<Module> = [
         'Interaction, weakest to strongest.',
       ],
       [
-        'When.open, selected, checked, indeterminate, current, highlighted',
-        'Element state, including `@foldkit/ui`’s `data-*` attributes.',
+        'When.open, selected, checked, indeterminate, pressed, current, highlighted',
+        'Element state, including the `data-*` attributes `@effect/ui-kit` sets.',
       ],
       [
-        'When.closed, entering, leaving, transitioning',
-        '`@foldkit/ui` transition states.',
+        'When.closed, starting, ending, transitioning, instant',
+        '`@effect/ui-kit` transition states. `instant` outranks `starting` and `ending`.',
+      ],
+      [
+        'When.side(value), align(value), orientation(value), anchorHidden',
+        'Where a positioned popup landed, and which way a list or slider runs.',
+      ],
+      [
+        'When.valid, touched, dirty, filled, focused, required',
+        'Field states from `@effect/ui-kit`.',
       ],
       ['When.disabled, invalid, readonly', 'Disabled and invalid outrank interaction.'],
       ['When.data(name, value?), When.aria(name, value)', 'Any data or ARIA attribute.'],
@@ -100,6 +106,10 @@ const MODULES: ReadonlyArray<Module> = [
       [
         'When.within(marker, condition?), precededBy(...), has(...)',
         'Ancestor, earlier sibling, and descendant conditions.',
+      ],
+      [
+        'When.firstChild, lastChild, odd, even, empty, placeholderShown',
+        'Structural pseudo-classes.',
       ],
       ['When.not(condition), pseudo(selector)', 'Negation and other pseudo-classes.'],
       ['When.before, after, placeholder, selection, backdrop', 'Pseudo-elements.'],
@@ -298,17 +308,40 @@ const MODULES: ReadonlyArray<Module> = [
     ],
   },
   {
-    name: '@pleat/foldkit',
-    summary: 'Foldkit views and rendering.',
+    name: '@pleat/ui',
+    summary: 'Effect UI views, server rendering, and tests.',
     entries: [
       [
         'css(...parts)',
-        'Attributes for an element: one Class with every style merged, one Style with every binding.',
+        'A builder transform for `.pipe`: every style merged into the element’s class, every binding into its inline style. Piping twice merges.',
       ],
-      ['className(value)', 'Class names Pleat does not own, passed through `css()`.'],
       [
-        'renderDocument(options) from @pleat/foldkit/server',
-        'Foldkit’s renderDocument with the page’s CSS in the head.',
+        'cssClass(...styles)',
+        'The class names as a string, for places that take one, such as `HtmlHead.bodyClass`.',
+      ],
+      [
+        'layer',
+        'Mounts the stylesheet and inserts themes and globals when the app starts. Optional.',
+      ],
+      [
+        'withPleat(document, options) from @pleat/ui/server',
+        'Wraps Effect UI’s `document` so each page’s head opens with its `<style data-pleat>`.',
+      ],
+      [
+        'styleTag(rendered, options) from @pleat/ui/server',
+        'That `<style data-pleat>` element, for documents built by hand.',
+      ],
+      [
+        'gridOverlay(h, grid, { isShown, of }) from @pleat/ui/grid',
+        'A grid’s numbered ruler, unit lines, baselines, and column tracks, drawn over a frame’s field.',
+      ],
+      [
+        'gridKey(message, { key }) from @pleat/ui/grid',
+        'A Subscription that sends `message` when G is pressed outside a text field.',
+      ],
+      [
+        'styleOf(node), computedStyle(node, ...when) from @pleat/ui/testing',
+        'The style on a Scene node, and the declarations in effect under some conditions, with no browser.',
       ],
     ],
   },
@@ -372,45 +405,41 @@ const CONTENTS: ReadonlyArray<readonly [id: string, title: string]> = MODULES.ma
   module => [moduleId(module.name), module.name] as const,
 )
 
-export const referenceView = (h: HtmlBuilder<Message>): Html =>
-  h.article(
-    [...css(articleStyle)],
-    [
-      onThisPage(h, CONTENTS),
-      pageIntro(
-        h,
-        'Reference',
-        'Every module at a glance',
-        'Everything `@pleat/core` and `@pleat/foldkit` export. Each function’s TSDoc has the details and examples.',
-      ),
-      h.div(
-        [...css(modules)],
-        MODULES.map(module =>
-          h.section(
-            [h.Id(moduleId(module.name)), ...css(moduleSection)],
-            [
-              h.div(
-                [...css(moduleHeader)],
-                [
-                  h.h2([...css(moduleTitle)], [module.name]),
-                  h.p([...css(Design.muted)], rich(h, module.summary)),
-                ],
+/** The reference: every module and its exports, one line each. */
+export const ReferencePage = <M>(h: Html.H<M>) =>
+  h.article.pipe(css(articleStyle)).children(
+    OnThisPage(h, CONTENTS),
+    PageIntro(
+      h,
+      'Reference',
+      'Every module at a glance',
+      'Everything `@pleat/core` and `@pleat/ui` export. Each function’s TSDoc has the details and examples.',
+    ),
+    h.div.pipe(css(modules)).children(
+      MODULES.map(module =>
+        h.section
+          .id(moduleId(module.name))
+          .pipe(css(moduleSection))
+          .children(
+            h.div
+              .pipe(css(moduleHeader))
+              .children(
+                h.h2.pipe(css(moduleTitle)).children(module.name),
+                h.p.pipe(css(Design.muted)).children(Rich(h, module.summary)),
               ),
-              h.div(
-                [...css(entryTable)],
+            h.div
+              .pipe(css(entryTable))
+              .children(
                 module.entries.map(([name, text]) =>
-                  h.div(
-                    [...css(entryRow)],
-                    [
-                      h.code([...css(signature)], [name]),
-                      h.span([...css(description)], rich(h, text)),
-                    ],
-                  ),
+                  h.div
+                    .pipe(css(entryRow))
+                    .children(
+                      h.code.pipe(css(signature)).children(name),
+                      h.span.pipe(css(description)).children(Rich(h, text)),
+                    ),
                 ),
               ),
-            ],
           ),
-        ),
       ),
-    ],
+    ),
   )

@@ -1,4 +1,4 @@
-/** Algebraic styles for Effect and Foldkit.
+/** Algebraic styles for Effect and Effect UI.
  *
  *  - {@link Style}: declarations under conditions, an idempotent monoid compiled to atomic classes.
  *  - {@link When}: the conditions a declaration can hold under, with a total precedence order.
@@ -16,7 +16,7 @@
 
 export * as Calc from './calc.ts'
 export * as Color from './color.ts'
-export type { Declarations, Properties } from './declarations.ts'
+export type { Declarations, FontFaceDescriptors, Properties } from './declarations.ts'
 export * as Global from './global.ts'
 export * as Grid from './grid.ts'
 export * as Paint from './paint.ts'

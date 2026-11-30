@@ -1,13 +1,8 @@
 {
   "mcpServers": {
-    "foldkit-devtools": {
-      "command": "pnpm",
-      "args": [
-        "--dir",
-        "site",
-        "exec",
-        "foldkit-devtools-mcp"
-      ]
+    "effect-ui": {
+      "type": "http",
+      "url": "http://127.0.0.1:4774/mcp"
     }
   }
 }
