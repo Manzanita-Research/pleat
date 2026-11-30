@@ -7,12 +7,11 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@effect/platform-browser": "4.0.0",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263b0b1ee6560c71656d39a2ae559b06a27c",
     "@pleat/core": "workspace:*",
-    "@pleat/foldkit": "workspace:*",
+    "@pleat/ui": "workspace:*",
     "class-variance-authority": "0.7.1",
-    "effect": "4.0.0",
-    "foldkit": "0.167.0",
+    "effect": "4.1.7",
     "tailwind-merge": "3.7.0"
   }
 }

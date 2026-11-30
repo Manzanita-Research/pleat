@@ -9,3 +9,4 @@ coverage
 .DS_Store
 .claude/*
 !.claude/skills/
+test/browser/screenshots

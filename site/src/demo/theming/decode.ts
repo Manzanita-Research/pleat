@@ -1,5 +1,5 @@
 import { Style, Theme } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
 import { brandKit } from './tokens.ts'
 

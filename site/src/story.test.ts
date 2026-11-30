@@ -1,57 +1,42 @@
-import { Option } from 'effect'
-import { Command, given, message, model, story } from 'foldkit/story'
-import { fromString } from 'foldkit/url'
-import { describe, expect, test } from 'vitest'
+import { Effect, Option } from 'effect'
 
-import { Message, init, update } from './main.ts'
+import { Story } from '@effect/ui/testing'
+import { describe, expect, it } from '@effect/vitest'
 
-const initialModel = init(Option.getOrThrow(fromString('https://pleat.example/'))).model
+import { brandPresetSource } from './brandPresets.ts'
+import { HomeMessage, HomePage } from './view/home.ts'
+import { ThemingMessage, ThemingPage } from './view/theming.ts'
 
 describe('site choices', () => {
-  test('changing one recipe dimension preserves the other choices', () => {
-    story(
-      update,
-      given(initialModel),
-      message(Message.SelectedTone({ tone: 'Quiet' })),
-      message(Message.SelectedSize({ size: 'Large' })),
-      message(Message.UpdatedPending({ isPending: true })),
-      message(Message.SelectedTone({ tone: 'Neutral' })),
-      Command.expectNone(),
-      model(model => {
-        expect(model.playground).toEqual({
-          tone: 'Neutral',
-          size: 'Large',
-          isPending: true,
-        })
-        expect(model.theming).toEqual(initialModel.theming)
-      }),
-    )
-  })
+  it.effect('changing one recipe dimension preserves the other choices', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(HomePage, {})
+      s.send(HomeMessage.SelectedTone({ tone: 'Quiet' }))
+        .send(HomeMessage.SelectedSize({ size: 'Large' }))
+        .send(HomeMessage.UpdatedPending({ isPending: true }))
+        .send(HomeMessage.SelectedTone({ tone: 'Neutral' }))
+      expect(s.model).toEqual({ tone: 'Neutral', size: 'Large', isPending: true })
+    }),
+  )
 
-  test('theme axes survive editing a brand and selecting another preset', () => {
-    story(
-      update,
-      given(initialModel),
-      message(Message.SelectedMode({ mode: 'Dark' })),
-      message(Message.SelectedBrand({ brand: 'Orchard' })),
-      message(Message.SelectedDensity({ density: 'Compact' })),
-      message(Message.UpdatedBrandSource({ source: '{"custom":true}' })),
-      model(model => {
-        expect(model.theming.brandSource).toBe('{"custom":true}')
-        expect(Option.isNone(model.theming.brandPreset)).toBe(true)
-      }),
-      message(Message.ClickedBrandPreset({ preset: 'Injection' })),
-      Command.expectNone(),
-      model(model => {
-        expect(model.theming.scope).toEqual({
-          mode: 'Dark',
-          brand: 'Orchard',
-          density: 'Compact',
-        })
-        expect(model.theming.brandPreset).toEqual(Option.some('Injection'))
-        expect(model.theming.brandSource).not.toBe('{"custom":true}')
-        expect(model.playground).toEqual(initialModel.playground)
-      }),
-    )
-  })
+  it.effect('theme axes survive editing a brand and selecting another preset', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(ThemingPage, {})
+      s.send(ThemingMessage.SelectedMode({ mode: 'Dark' }))
+        .send(ThemingMessage.SelectedBrand({ brand: 'Orchard' }))
+        .send(ThemingMessage.SelectedDensity({ density: 'Compact' }))
+        .send(ThemingMessage.UpdatedBrandSource({ source: '{"custom":true}' }))
+      expect(s.model.brandSource).toBe('{"custom":true}')
+      expect(Option.isNone(s.model.brandPreset)).toBe(true)
+
+      s.send(ThemingMessage.ClickedBrandPreset({ preset: 'Injection' }))
+      expect(s.model.scope).toEqual({
+        mode: 'Dark',
+        brand: 'Orchard',
+        density: 'Compact',
+      })
+      expect(s.model.brandPreset).toEqual(Option.some('Injection'))
+      expect(s.model.brandSource).toBe(brandPresetSource('Injection'))
+    }),
+  )
 })

@@ -2,7 +2,7 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": ["vite/client", "node"],
+    "types": ["vite/client", "node", "@effect/ui/html/HtmlServerViteDocument"],
     "allowImportingTsExtensions": true
   },
   "include": ["src", "scripts", "vite.config.ts", "alchemy.run.ts", "github.run.ts"]
