@@ -1,12 +1,13 @@
 # Pleat
 
-Algebraic, typed styles for [Foldkit](https://foldkit.dev) and [Effect](https://effect.website) v4.
+Algebraic, typed styles for [Effect UI](https://ui.effect.website) and [Effect](https://effect.website) v4.
 
 Styles in Pleat are values. You merge them, nest them under conditions, and vary them by your Model, and the laws you'd expect hold. Every rule compiles to atomic CSS when your modules load, so a view only picks among finished styles: a recipe call is a few map lookups, server-rendered pages ship only the CSS they use, and a language model generating your interface can choose styles but never write CSS.
 
 ```ts
+import { Html } from '@effect/ui/html'
 import { Recipe, Style, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
 const card = Style.make({ display: 'grid', gap: 12, padding: 20 }).pipe(
   Style.when(When.hover, { boxShadow: '0 8px 24px -12px rgb(0 0 0 / 0.3)' }),
@@ -16,32 +17,35 @@ const badge = Recipe.make({
   variants: { status: { Draft: { color: 'gray' }, Live: { color: 'green' } } },
 })
 
-const postView = (post: Post, h: HtmlBuilder<Message>): Html =>
-  h.article(
-    [...css(card)],
-    [
-      h.h2([], [post.title]),
-      h.span([...css(badge({ status: post.status }))], [post.status]),
-    ],
-  )
+const PostCard = <M>(h: Html.H<M>, post: Post) =>
+  h.article
+    .pipe(css(card))
+    .children(
+      h.h2.children(post.title),
+      h.span.pipe(css(badge({ status: post.status }))).children(post.status),
+    )
 ```
 
 ## Packages
 
-| Package                              | What it is                                                                                                                                                                                      |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@pleat/core`](packages/core)       | The algebra: `Style`, `When`, `Recipe`, `Var`, `Token`, `Theme`, `Shape`, `Global`, `Sheet`, `Calc`, `Color`, `Paint`. Depends only on Effect.                                                  |
-| [`@pleat/foldkit`](packages/foldkit) | `css()` for Foldkit views, `cssClass()` for `@foldkit/ui` parts that take class names, and a `renderDocument` that puts each page's CSS in its head for server rendering and static generation. |
+| Package                        | What it is                                                                                                                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@pleat/core`](packages/core) | The algebra: `Style`, `When`, `Recipe`, `Var`, `Token`, `Theme`, `Shape`, `Global`, `Sheet`, `Calc`, `Color`, `Paint`. Depends only on Effect.                                                |
+| [`@pleat/ui`](packages/ui)     | `css()` for Effect UI builders, `withPleat()` to put each page's CSS in its head for server rendering and static generation, and `@pleat/ui/testing` to assert styles in a Scene, no browser. |
+
+Pleat 0.2 replaces `@pleat/foldkit` with `@pleat/ui`. [Its README](packages/ui/README.md#coming-from-pleatfoldkit) lists what changed.
 
 ## What you get
 
 - **Lawful composition.** `Style` is an idempotent monoid under `merge`, exposed as an Effect `Reducer`. Merging reads like object spread, including a shorthand written after its longhands. Equal styles are the same object.
-- **Conditions that fit Foldkit.** `When.hover`, `When.focusVisible`, media and container queries, "inside a hovered card", and the states `@foldkit/ui` sets: `When.open`, `When.selected`, `When.disabled`, `When.highlighted`. A fixed precedence order decides what wins when two hold at once, so a disabled button doesn't light up on hover.
-- **Variants typed by Schema.** `Recipe.make` takes options per dimension; the props are an Effect Schema and `Recipe.jsonSchema` gives the JSON Schema for structured output.
+- **Styling that pipes.** `css(...)` is a function from a builder to a builder, so it goes in Effect UI's `.pipe`, on an element, a kit part, or the result of a view function. It acts the way `merge` does: `.pipe(css(a)).pipe(css(b))` is `.pipe(css(Style.merge(a, b)))`, so a caller can restyle what a view function returns and the later style wins.
+- **Conditions that fit Effect UI.** `When.hover`, `When.focusVisible`, media and container queries, "inside a hovered card", and the states `@effect/ui-kit` sets: `When.open`, `When.checked`, `When.highlighted`, `When.disabled`, `When.invalid`, `When.starting`, `When.side('top')`. A fixed precedence order decides what wins when two hold at once, so a disabled button doesn't light up on hover.
+- **Variants typed by Schema.** `Recipe.make` takes options per dimension; the props are an Effect Schema, so they sit in a component's `props` Schema as they are, and `Recipe.jsonSchema` gives the JSON Schema for structured output.
 - **Tokens and themes.** Tokens are custom properties with kinds, in any tree you like; themes are checked values for them, applied by an attribute on any element, so scopes nest. Themes from outside the program are decoded before they become CSS. See [Theming](#theming).
-- **No CSS work in render.** `css()` returns cached, frozen attributes for styles it has seen. The browser inserts a style's rules the first time it is used, at their sorted position.
-- **Server rendering and static pages.** Class names are hashes of their declarations, so the server and the client compute the same ones and hydration matches.
-- **Plays well with Tailwind.** Pleat declares the page's layer order as `theme, base, components, pleat, utilities`. A Tailwind v4 utility on an element beats Pleat's styles, Pleat's styles beat Tailwind's preflight reset and its components layer, and unlayered CSS beats both. This holds when Pleat's style is the page's first stylesheet, as `renderDocument` makes it, and in any order once the client mounts. `className` passes any class token through, Tailwind's arbitrary values and variants included.
+- **No CSS work in render.** A style's class names are computed once, when the style is made. The browser inserts a style's rules the first time it is used, at their sorted position.
+- **Server rendering and static pages.** Class names are hashes of their declarations, so the server and the client compute the same ones and hydration matches. `withPleat(document)` puts the CSS a page uses in its head.
+- **Styles you can test without a browser.** `styleOf(node)` reads the style back off a Scene node, and `computedStyle(node)` resolves it against the node's state, so a test can click a switch and check its track turned blue.
+- **Plays well with Tailwind.** Pleat declares the page's layer order as `theme, base, components, pleat, utilities`. A Tailwind v4 utility on an element beats Pleat's styles, Pleat's styles beat Tailwind's preflight reset and its components layer, and unlayered CSS beats both. This holds when Pleat's style is the page's first stylesheet, as `withPleat` makes it, and in any order once the client mounts. Effect UI's `.class(...)` passes any class token through, Tailwind's arbitrary values and variants included.
 
 ## Theming
 
@@ -67,7 +71,7 @@ Global.theme(dark, { selector: '[data-ds-mode="Dark"]' })
 // then bound to one element. Every alias below it follows.
 const decodeBrand = (input: unknown) => Theme.decodePartial(Theme.empty, brandKit, input)
 
-h.section([...css(card, ...Theme.bindings(customerBrand))], children)
+h.section.pipe(css(card, ...Theme.bindings(customerBrand))).children(children)
 ```
 
 The full page, [`site/src/view/theming.ts`](site/src/view/theming.ts), renders the same card from tokens and from hardcoded values side by side, nests scopes three deep, and decodes brands you type. Run `pnpm site:dev` and open `/theming`.
@@ -108,69 +112,66 @@ Global.theme(Shape.build(look.pipe(Shape.provide(paper))))
 
 `Shape.provide` keeps the provided values to itself, and `Shape.provideMerge` declares both. A shape that reads and writes the same tree is a transformation, such as a density or a brand that turns a hue. `Shape.decode` checks a palette from outside the program before anything is derived from it. The `/theming` page has an editor for this example.
 
-## Foldkit UI
+## Effect UI Kit
 
-[`@foldkit/ui`](https://foldkit.dev) handles behavior and accessibility, and marks each part's state with data attributes. Pleat's `When` conditions select those attributes (`open`, `selected`, `highlighted`, `disabled`, `checked`, `indeterminate`, and the transition states), so a part's states live in its recipe and the view only spreads attributes. Parts that take attributes use `css()`; parts that take class names, such as a Menu's items, use `cssClass()`. Each condition was checked against what `@foldkit/ui` 0.167 renders, and a browser test drives a Menu by keyboard.
+[`@effect/ui-kit`](https://ui.effect.website) handles behavior and accessibility, hands you each part to draw, and marks each part's state with data attributes. Pleat's `When` conditions select those attributes, so a part's states live in its style and the view only pipes it on:
 
 ```ts
-const switchTrack = When.marker('switch')
-
 const track = Style.make({ width: 44, height: 24, backgroundColor: color.line }).pipe(
-  Style.merge(Style.mark(switchTrack)),
   Style.when(When.checked, { backgroundColor: color.accent }),
   Style.when(When.disabled, { opacity: 0.5, cursor: 'not-allowed' }),
 )
 
-// The thumb has no state of its own. It moves when its track is checked.
 const thumb = Style.make({ aspectRatio: '1', backgroundColor: color.surface }).pipe(
-  Style.when(When.within(switchTrack, When.checked), { translate: '100%' }),
+  Style.when(When.checked, { translate: '100%' }),
 )
 
-Switch.view(
-  {
-    id: 'digest',
-    isChecked: model.isDigestOn,
-    onToggle: isChecked => Message.ToggledDigest({ isChecked }),
-    toView: attributes =>
-      h.button([...attributes.button, ...css(track)], [h.span([...css(thumb)], [])]),
-  },
-  h,
-)
+Switch(h, {
+  props: { checked: model.isDigestOn },
+  onToggle: ({ checked }) => Message.ToggledDigest({ checked }),
+  view: parts =>
+    parts.root(h.button.pipe(css(track))).children(parts.thumb(h.span.pipe(css(thumb)))),
+})
 ```
 
-The full page, [`site/src/view/foldkitUi.ts`](site/src/view/foldkitUi.ts), styles eleven components live, lists which condition each part sets, and covers the gotchas: Dialog uses `show()`, so style its `backdrop` part rather than `When.backdrop`, and in a RadioGroup `data-active` marks the tab stop even without focus, so use `When.focusVisible` there. Run `pnpm site:dev` and open `/foldkit-ui`.
+| Condition                                                                                 | What the kit sets                                                                                                |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `When.open`, `When.closed`                                                                | `data-open` and `data-closed` on popups and panels, `data-popup-open` and `data-panel-open` on their triggers    |
+| `When.checked`, `When.indeterminate`                                                      | `data-checked`, `data-indeterminate`                                                                             |
+| `When.selected`, `When.pressed`, `When.current`                                           | `data-selected`, `data-pressed`, `data-current`                                                                  |
+| `When.highlighted`                                                                        | `data-highlighted`, the item the keyboard or pointer is on                                                       |
+| `When.disabled`, `When.readonly`, `When.required`                                         | `data-disabled`, `data-readonly`, `data-required`                                                                |
+| `When.valid`, `When.invalid`, `When.touched`, `When.dirty`, `When.filled`, `When.focused` | a Field's state, on its parts                                                                                    |
+| `When.starting`, `When.ending`, `When.transitioning`, `When.instant`                      | `data-starting-style`, `data-ending-style`, `data-transitioning`, `data-instant`, for enter and exit transitions |
+| `When.side(...)`, `When.align(...)`, `When.anchorHidden`                                  | where a positioned popup landed                                                                                  |
+| `When.orientation(...)`                                                                   | `data-orientation`                                                                                               |
+| `When.data('dragging')`, `When.data('popup-side', 'top')`                                 | anything else a part writes, by name                                                                             |
+
+A test in `packages/ui/test` drives real kit components in a Scene and checks each condition against what they write, and Chromium tests drive a Menu by keyboard, in a fixture and on the built docs page. The docs page, [`site/src/view/uiKit.ts`](site/src/view/uiKit.ts), styles kit components live. Run `pnpm site:dev` and open `/ui-kit`.
 
 ## Checked, not just claimed
 
 - Property-based tests check associativity, identity, idempotence, right regularity, the Effect `Reducer`, nested conditions, and that the same declarations always compile to the same classes.
+- The adapter's law, that piping `css` twice is piping the merge, is checked on real Effect UI builders, and class names read back to the style that wrote them.
 - A Chromium test renders hundreds of random styles under random states (hover and focus-visible forced through the DevTools protocol, dark mode emulated, breakpoints by viewport) and checks every computed value against `Style.resolve`, the function that defines what a style means. It covers the server-rendered sheet and the browser's lazy insertion. Breaking the compiler on purpose (unsorted rules, wrong insertion position, unequal specificity) makes it fail.
+- Another opens every page of the built docs site in Chromium: each one hydrates without an error and keeps the server's sheet, links move between pages without a reload, and the kit demos change their computed styles when a Switch, a Menu, or a Collapsible changes state.
 
 ## Performance
 
-From [`bench/RESULTS.md`](bench/RESULTS.md), on an AMD Ryzen 5 7640HS with Node 26:
+From [`bench/RESULTS.md`](bench/RESULTS.md), on an Apple M1 with Node 26:
 
-| One styled element per render         |   Time | Relative |
-| ------------------------------------- | -----: | -------: |
-| Pleat: recipe → `css()`               |  90 ns |     1.0× |
-| Pleat: recipe + override → `css()`    | 107 ns |     1.2× |
-| cva                                   | 228 ns |     2.5× |
-| cva + tailwind-merge with an override | 334 ns |     3.7× |
+| One styled Effect UI element per render |   Time | Relative |
+| --------------------------------------- | -----: | -------: |
+| Pleat: recipe → `css()`                 | 182 ns |     1.0× |
+| Pleat: recipe + override → `css()`      | 210 ns |     1.2× |
+| cva                                     | 311 ns |     1.7× |
+| cva + tailwind-merge with an override   | 404 ns |     2.2× |
 
 ## The docs site
 
-[`site/`](site) is the documentation: a Foldkit app, prerendered to static pages, styled only with Pleat, with a recipe playground and a generative-interface demo. [`site/alchemy.run.ts`](site/alchemy.run.ts) deploys it to Cloudflare with an [Alchemy](https://alchemy.run) stack. That is the FACE stack: Foldkit, Alchemy, Cloudflare, Effect.
+[`site/`](site) is the documentation: an Effect UI app, prerendered to static pages, styled only with Pleat, with a recipe playground and a generative-interface demo. [`site/alchemy.run.ts`](site/alchemy.run.ts) deploys it to Cloudflare with an [Alchemy](https://alchemy.run) stack, so the whole thing is Effect from the styles to the infrastructure.
 
-The stack uses [`Cloudflare.Website.Foldkit`](https://alchemy.run/cloudflare/frontend/foldkit/), rooted at `site`, to run the app’s Vite build.
-The Cloudflare 404 file is generated by a Vite build hook, so it is included in
-both standalone and Alchemy builds.
-
-The site ships [Foldkit DevTools](https://foldkit.dev/core/devtools) in production,
-like foldkit.dev does. `@foldkit/devtools` is a regular dependency of `site`, and
-`site/src/entry.ts` registers its overlay and sets `show: 'Always'`. The Foldkit
-Vite plugin only adds the overlay through Vite's HTML transform, which a prerendered
-build with a script entry never runs, so the entry registers it directly. Visitors
-get `Inspect` mode, which browses recorded Models without pausing the page;
-`pnpm site:dev` gets `TimeTravel`.
+Effect UI's Vite plugin prerenders every route from `site/src/entry.server.ts`, which wraps the document with `withPleat`, so each page ships only the CSS it uses. The `/404` path answers with a 404 status, and the plugin writes it as `404.html`, the file Cloudflare serves for a missing page.
 
 ## Development
 
@@ -180,14 +181,14 @@ Install that version with `npm install --global pnpm@12.10.1` if needed.
 ```sh
 pnpm install
 pnpm format          # oxfmt, including displayed snippets
-pnpm lint            # oxlint across the repo, plus Foldkit rules for the site
+pnpm lint            # oxlint across the repo
 pnpm typecheck       # libraries, site and its stack, benchmark, and browser tests
 pnpm test            # unit and property tests
 pnpm chromium:install # download Playwright's Chromium once
-pnpm test:browser    # the Chromium cascade test (set CHROMIUM_PATH if Playwright's isn't installed)
 pnpm bench           # the render benchmark
 pnpm site:dev        # the docs site with hot reload
 pnpm site:build      # the static site in site/dist/client
+pnpm test:browser    # the Chromium tests, after site:build (set CHROMIUM_PATH if Playwright's isn't installed)
 pnpm site:setup      # connect Cloudflare once, then approve login in your browser
 pnpm site:deploy     # deploy the docs to the production stage
 pnpm check           # all of the above that CI runs
@@ -195,44 +196,35 @@ pnpm check           # all of the above that CI runs
 
 The root owns shared tooling: oxfmt, oxlint, TypeScript, Vite, and Vitest.
 Formatting and linting run in `pnpm check` and CI. The formatter preserves the
-narrower widths of displayed snippets and uses Foldkit’s import ordering.
+narrower widths of displayed snippets.
 
 `bench` and `test/browser` are private packages with their own manifests and
 TypeScript configs, so comparison and browser-fixture packages stay with the code
 that uses them. The docs own their deployment: `site/alchemy.run.ts` is the stack,
-and Alchemy and the Node platform are site devDependencies. One root install and
+and Alchemy, its Cloudflare and GitHub providers, and the Node platform are site
+devDependencies. One root install and
 lockfile cover everything, and site typechecking includes the stack. The Node
 platform matches the site’s pinned Effect version.
 
+Effect UI is in public preview and has no npm release yet, so every workspace
+installs `@effect/ui`, `@effect/ui-kit`, and `@effect/ui-devtools` from the same
+commit's snapshot. Upgrade them together.
+
 ### Agent setup
 
-Follow [Foldkit's AI guidance](https://foldkit.dev/ai/overview). `repos/foldkit` is a
-read-only git subtree at `foldkit@0.167.0`, matching the installed framework. It
-provides the source, examples, documentation, and upstream skills in a normal
-clone. `FOLDKIT.md` is copied unchanged from that release's scaffolder template;
-Pleat-specific instructions live in `AGENTS.md`.
+Effect UI ships its agent documentation inside the package: an `AGENTS.md` and
+annotated examples under `ai-docs`, always matching the installed version.
+`AGENTS.md` here points agents at them, and at the header of each
+`@effect/ui-kit` source file, which lists the parts and data attributes that
+`When` selects. Pleat-specific instructions live in `AGENTS.md` too.
 
-Foldkit's `foldkit`, `generate-program`, and `audit-program` skills are symlinked
-into `.agents/skills` for Codex and OpenCode and `.claude/skills` for Claude Code.
-The project-local Effect skill is committed alongside them. Invoke `$foldkit` or
-`$audit-program` in Codex, or `/foldkit` or `/audit-program` in Claude Code.
+The Effect skill is committed in `.agents/skills` for Codex and OpenCode and
+linked into `.claude/skills` for Claude Code.
 
-`.mcp.json` launches the site's pinned `@foldkit/devtools-mcp` package through
-pnpm. With `pnpm site:dev` running and the app open in a browser, an MCP-enabled
-agent can inspect the Model and Message history. The recommended Foldkit lint
-rules run through `pnpm lint` and CI.
-
-After upgrading the site's Foldkit packages, update both reference snapshots:
-
-```sh
-git subtree pull --prefix=repos/foldkit https://github.com/foldkit/foldkit.git \
-  "foldkit@$(node -p "require('./site/node_modules/foldkit/package.json').version")" --squash
-cp repos/foldkit/packages/create-foldkit-app/templates/base/FOLDKIT.md FOLDKIT.md
-```
-
-The skill symlinks follow the updated subtree automatically. `repos/` is excluded
-from workspace package discovery, formatting, and the editor file tree. Import
-framework code through the installed npm packages.
+`.mcp.json` points at the Effect UI DevTools MCP server, which `pnpm site:dev`
+starts on loopback at port 4774. With the dev server running and the site open in
+a browser, an MCP-enabled agent can read the message log, inspect any component's
+Model, and dispatch messages.
 
 ### Deploy the docs
 
@@ -290,10 +282,6 @@ the `repo` scope and admin rights on the repository. Repository secrets take
 precedence over organization secrets of the same name. Run `pnpm site:secrets`
 again to rotate the token or change its permissions, then run the Deploy
 workflow.
-
-The workspace applies a one-line patch to Alchemy 2.0.0-beta.81’s published
-profile dashboard, restoring the JSX runtime specified by its source. React is
-not needed. Remove the patch when upgrading to a release that fixes that import.
 
 ## License
 

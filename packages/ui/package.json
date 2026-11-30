@@ -1,0 +1,60 @@
+{
+  "name": "@pleat/ui",
+  "version": "0.2.0",
+  "description": "Pleat styles in Effect UI views, with server rendering and Scene test helpers.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Manzanita-Research/pleat.git",
+    "directory": "packages/ui"
+  },
+  "keywords": [
+    "effect-ui",
+    "effect",
+    "css",
+    "atomic-css",
+    "ssr"
+  ],
+  "exports": {
+    ".": {
+      "@pleat/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./server": {
+      "@pleat/source": "./src/server.ts",
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./testing": {
+      "@pleat/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@pleat/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "@effect/ui": "*",
+    "effect": "^4.1.4"
+  },
+  "devDependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263b0b1ee6560c71656d39a2ae559b06a27c",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@6679263b0b1ee6560c71656d39a2ae559b06a27c",
+    "@effect/vitest": "4.1.7",
+    "effect": "4.1.7",
+    "vitest": "5.1.1"
+  }
+}

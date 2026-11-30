@@ -1,7 +1,6 @@
-import type { Html, HtmlBuilder } from 'foldkit/html'
-
+import type { Html } from '@effect/ui/html'
 import { Style, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
 import { tokens } from './design.ts'
 
@@ -154,32 +153,23 @@ const highlight = (source: string): ReadonlyArray<Token> => {
 // VIEW
 
 /** A highlighted TypeScript listing with an optional file name. */
-export const codeBlock = <Message>(
-  h: HtmlBuilder<Message>,
-  source: string,
-  title?: string,
-): Html =>
-  h.figure(
-    [...css(frame)],
-    [
-      ...(title === undefined
-        ? []
-        : [
-            h.figcaption(
-              [...css(caption)],
-              [h.span([...css(fileName)], [title]), h.span([], ['TypeScript'])],
-            ),
-          ]),
-      h.pre(
-        [...css(block)],
-        [
+export const CodeBlock = <M>(h: Html.H<M>, source: string, title?: string) =>
+  h.figure
+    .pipe(css(frame))
+    .children(
+      title !== undefined &&
+        h.figcaption
+          .pipe(css(caption))
+          .children(h.span.pipe(css(fileName)).children(title), h.span('TypeScript')),
+      h.pre
+        .pipe(css(block))
+        .children(
           h.code(
-            [],
             highlight(source).map(([kind, value]) =>
-              kind === 'Plain' ? value : h.span([...css(TOKEN_STYLES[kind])], [value]),
+              kind === 'Plain'
+                ? value
+                : h.span.pipe(css(TOKEN_STYLES[kind])).children(value),
             ),
           ),
-        ],
-      ),
-    ],
-  )
+        ),
+    )

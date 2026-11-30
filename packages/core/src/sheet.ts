@@ -189,11 +189,34 @@ export const STYLE_ATTRIBUTE = 'data-pleat'
 
 const escapeStyleText = (css: string): string => css.replace(/<\//g, '<\\/')
 
+/** Options for {@link styleTag}. */
+export type StyleTagOptions = Readonly<{
+  /** A Content Security Policy nonce for the element, for pages whose policy lists
+   *  `style-src 'nonce-...'`. */
+  nonce?: string
+}>
+
+const NONCE = /^[A-Za-z0-9+/_=-]+$/
+
 /** A `<style data-pleat>` element for a document head. Pass `html` to include only the atoms
  *  that page uses. Put it before every other stylesheet, so its layer order comes first; see
- *  {@link render}. */
-export const styleTag = (html?: string): string =>
-  `<style ${STYLE_ATTRIBUTE}>${escapeStyleText(html === undefined ? render() : renderFor(html))}</style>`
+ *  {@link render}. Throws on a `nonce` that is not base64 or base64url text. */
+export const styleTag = (html?: string, options: StyleTagOptions = {}): string => {
+  const { nonce } = options
+  if (nonce !== undefined && !NONCE.test(nonce)) {
+    throw new Error(
+      `[pleat] ${JSON.stringify(nonce)} is not a nonce: use base64 or base64url text.`,
+    )
+  }
+  const attributes =
+    nonce === undefined ? STYLE_ATTRIBUTE : `${STYLE_ATTRIBUTE} nonce="${nonce}"`
+  const css = html === undefined ? render() : renderFor(html)
+  return `<style ${attributes}>${escapeStyleText(css)}</style>`
+}
+
+/** @internal The atom registered for a class, if Pleat defined one. */
+export const atomOf = (className: string): Atom | undefined =>
+  atomsByClassName.get(className)
 
 /** Every atom defined so far, in emission order. */
 export const atoms = (): ReadonlyArray<Atom> => sortedAtoms()
@@ -445,7 +468,7 @@ const insertGlobals = (target: Mounted): void => {
  *  nothing.
  *
  *  Hydration: when the page has a server-rendered `<style data-pleat>`, from
- *  {@link styleTag} or `@pleat/foldkit/server`, Pleat adopts that stylesheet rather than
+ *  {@link styleTag} or `@pleat/ui/server`, Pleat adopts that stylesheet rather than
  *  adding another. It indexes the atoms the server sent and inserts every new atom into the
  *  same sheet at its sorted position, so server-rendered elements keep their cascade while
  *  the client renders others, whether or not the client ever touches them. That covers
