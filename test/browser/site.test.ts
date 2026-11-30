@@ -369,19 +369,27 @@ describe('the grid page', () => {
       const toggle = page.locator('[data-testid="grid-toggle"]')
       const display = () => overlay.evaluate(element => getComputedStyle(element).display)
 
+      const demo = page.locator('[data-demo="grid"]')
+
       expect(await display()).toBe('none')
       expect(await toggle.getAttribute('aria-pressed')).toBe('false')
+      await demo.screenshot({ path: join(SCREENSHOTS, 'grid-field.png') })
 
       // G outside a text field: focus is on the theme button `hydrate` clicked.
       await page.keyboard.press('g')
       await expect.poll(display).not.toBe('none')
       expect(await toggle.getAttribute('aria-pressed')).toBe('true')
-      await page.locator('[data-demo="grid"]').scrollIntoViewIfNeeded()
-      await screenshot(page, 'grid-overlay')
+      await demo.screenshot({ path: join(SCREENSHOTS, 'grid-overlay.png') })
 
       await toggle.click()
       await expect.poll(display).toBe('none')
       expect(await toggle.getAttribute('aria-pressed')).toBe('false')
+
+      // A phone: the field drops to its 28-unit half.
+      await page.setViewportSize({ width: 393, height: 852 })
+      await toggle.click()
+      await expect.poll(display).not.toBe('none')
+      await demo.screenshot({ path: join(SCREENSHOTS, 'grid-half.png') })
       expect(problems).toEqual([])
     } finally {
       await page.close()
