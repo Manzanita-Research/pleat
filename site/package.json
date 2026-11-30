@@ -19,6 +19,7 @@
     "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@6679263b0b1ee6560c71656d39a2ae559b06a27c",
     "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@6679263b0b1ee6560c71656d39a2ae559b06a27c",
     "@pleat/core": "workspace:^",
+    "@pleat/store": "workspace:^",
     "@pleat/ui": "workspace:^",
     "effect": "4.1.7"
   },

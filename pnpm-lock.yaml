@@ -243,6 +243,28 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@types/node@24.19.1)(vite@8.3.6(@types/node@24.19.1)(yaml@2.9.1))
 
+  packages/store:
+    dependencies:
+      '@pleat/core':
+        specifier: workspace:^
+        version: link:../core
+    devDependencies:
+      '@alchemy.run/cloudflare':
+        specifier: 2.0.0-beta.87
+        version: 2.0.0-beta.87(@effect/platform-node@4.1.7(effect@4.1.7)(redis@6.3.0))(@types/node@24.19.1)(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.7(effect@4.1.7)(redis@6.3.0))(effect@4.1.7)(vite@8.3.6(@types/node@24.19.1)(yaml@2.9.1))(ws@8.23.1))(effect@4.1.7)(vite@8.3.6(@types/node@24.19.1)(yaml@2.9.1))
+      '@cloudflare/workers-types':
+        specifier: 5.20261008.1
+        version: 5.20261008.1
+      alchemy:
+        specifier: 2.0.0-beta.87
+        version: 2.0.0-beta.87(@effect/platform-node@4.1.7(effect@4.1.7)(redis@6.3.0))(effect@4.1.7)(vite@8.3.6(@types/node@24.19.1)(yaml@2.9.1))(ws@8.23.1)
+      effect:
+        specifier: 4.1.7
+        version: 4.1.7
+      vitest:
+        specifier: 5.1.1
+        version: 5.1.1(@types/node@24.19.1)(vite@8.3.6(@types/node@24.19.1)(yaml@2.9.1))
+
   packages/ui:
     dependencies:
       '@pleat/core':
@@ -279,6 +301,9 @@ importers:
       '@pleat/core':
         specifier: workspace:^
         version: link:../packages/core
+      '@pleat/store':
+        specifier: workspace:^
+        version: link:../packages/store
       '@pleat/ui':
         specifier: workspace:^
         version: link:../packages/ui
@@ -478,6 +503,9 @@ packages:
     engines: {node: '>=16'}
     cpu: [x64]
     os: [win32]
+
+  '@cloudflare/workers-types@5.20261008.1':
+    resolution: {integrity: sha512-Ya6zuPTAQPka+Mn5rMI5f8Zl5bihhm+ytqhHiMzMgpLDGrD24A1k/Z/JPSBIqhIC0bx0AclgYyoZoRs6UWVlmw==}
 
   '@cloudflare/workers-types@5.20261129.1':
     resolution: {integrity: sha512-jBsVCaw85CI+Unqy3XTwWu/jdKeZaHX92plaSJ8Gh5qvNguOwyNqWYlwiJDDYjNEMv5hU2BCW0HuMKB6yisPgg==}
@@ -2015,6 +2043,8 @@ snapshots:
 
   '@cloudflare/workerd-windows-64@1.20261026.1':
     optional: true
+
+  '@cloudflare/workers-types@5.20261008.1': {}
 
   '@cloudflare/workers-types@5.20261129.1': {}
 

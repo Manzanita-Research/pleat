@@ -114,7 +114,8 @@ export const App = Html.component({
         Guide: () => GuidePage(h),
         Algebra: () => AlgebraPage(h),
         Generative: route => GenerativePage(h, { key: AppRoute.printPath(route) }),
-        Theming: route => ThemingPage(h, { key: AppRoute.printPath(route) }),
+        Theming: route =>
+          ThemingPage(h, { key: AppRoute.printPath(route), props: { route } }),
         UiKit: () => UiKitPage(h),
         Reference: () => ReferencePage(h),
         NotFound: () => NotFoundPage(h),

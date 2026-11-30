@@ -1,8 +1,9 @@
-import { Cause, Effect, Exit, Option, Schema } from 'effect'
+import { Cause, Effect, Exit, Option, Schema, Stream } from 'effect'
 
-import { UiSchema, type View } from '@effect/ui'
+import { Subscription, UiSchema, type View } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { Style, type Theme, When } from '@pleat/core'
+import { Catalog, Remote } from '@pleat/store'
 import { css } from '@pleat/ui'
 
 import { BrandPreset, brandPresetSource } from '../brandPresets.ts'
@@ -23,11 +24,13 @@ import {
 } from '../demo/theming/scope.ts'
 import scopeSource from '../demo/theming/scope.ts?raw'
 import '../demo/theming/themes.ts'
+import * as Lights from '../demo/theming/shape.ts'
 import shapeSource from '../demo/theming/shape.ts?raw'
 import themesSource from '../demo/theming/themes.ts?raw'
 import { contrastPairs, semantic } from '../demo/theming/tokens.ts'
 import tokensSource from '../demo/theming/tokens.ts?raw'
 import * as Design from '../design.ts'
+import { AppRoute } from '../route.ts'
 import { PageIntro, articleStyle } from './guide.ts'
 import { Bullets, Paragraph, Rich, Section, Subsection } from './prose.ts'
 import {
@@ -37,6 +40,7 @@ import {
   LightPreset,
   type ShapeMessages,
   ShapeWorkbench,
+  type StoreSource,
   lightPreset,
 } from './themingShape.ts'
 
@@ -258,7 +262,7 @@ export type ThemingModel = typeof ThemingModel.Type
 
 // MESSAGE
 
-/** What a reader does on the theming page. */
+/** What a reader does on the theming page, and the lights a followed theme store sends. */
 export const ThemingMessage = UiSchema.TaggedEnum({
   SelectedMode: { mode: Mode },
   SelectedBrand: { brand: Brand },
@@ -269,6 +273,7 @@ export const ThemingMessage = UiSchema.TaggedEnum({
   UpdatedToneLightness: { lightness: Schema.Number },
   UpdatedToneChroma: { chroma: Schema.Number },
   ClickedLightPreset: { preset: LightPreset },
+  ReceivedStoreLight: { light: Light, version: Schema.Number },
 })
 /** What a reader does on the theming page. */
 export type ThemingMessage = typeof ThemingMessage.Type
@@ -582,6 +587,35 @@ const CostTable = <M>(h: Html.H<M>) =>
         ),
     )
 
+// STORE
+
+/** The theming page's route, which carries the store the light editor follows. */
+const ThemingRoute = AppRoute.subset(['Theming'])
+
+const DEFAULT_STORE_THEME = 'demo-paper'
+
+const storeSource = (route: typeof ThemingRoute.Type): Option.Option<StoreSource> =>
+  Option.map(Option.fromUndefinedOr(route.search.store), url => ({
+    url,
+    theme: route.search.theme ?? DEFAULT_STORE_THEME,
+  }))
+
+// NOTE: the store's values are decoded against the light's tokens by Remote, and against
+// the Model's schema here, before they reach the Model.
+const lightEntry = Catalog.theme(Lights.light, { shape: Lights.look })
+const decodeLight = Schema.decodeUnknownOption(Light)
+
+const storeLights = (url: string, theme: string): Stream.Stream<ThemingMessage> =>
+  Remote.updates(Remote.make(url, theme, lightEntry)).pipe(
+    Stream.map(({ version }) =>
+      Option.map(decodeLight(version.values), light =>
+        ThemingMessage.ReceivedStoreLight({ light, version: version.version }),
+      ),
+    ),
+    Stream.filter(Option.isSome),
+    Stream.map(message => message.value),
+  )
+
 // VIEW
 
 const INITIAL_BRAND_PRESET: BrandPreset = 'Valid'
@@ -594,9 +628,11 @@ const SHAPE_MESSAGES = {
   updatedChroma: chroma => ThemingMessage.UpdatedToneChroma({ chroma }),
 } satisfies ShapeMessages<ThemingMessage>
 
-/** The theming page: layered tokens, themes, scopes, and brands decoded at runtime. */
+/** The theming page: layered tokens, themes, scopes, and brands decoded at runtime. With
+ *  `?store=` in its route, the shape workbench follows that theme store's light. */
 export const ThemingPage = Html.component({
   name: 'ThemingPage',
+  props: Schema.Struct({ route: ThemingRoute }),
   model: ThemingModel,
   message: ThemingMessage,
 }).make({
@@ -636,7 +672,17 @@ export const ThemingPage = Html.component({
       }),
     ClickedLightPreset: ($, { preset }) =>
       $.evolve({ light: lightPreset(preset), lightPreset: Option.some(preset) }),
+    ReceivedStoreLight: ($, { light }) => $.evolve({ light, lightPreset: Option.none() }),
   },
+  subscriptions: ({ props }) =>
+    Option.match(storeSource(props.route), {
+      onNone: () => [],
+      onSome: ({ url, theme }) => [
+        Subscription.make('storeLight', [url, theme], ([url, theme]) =>
+          storeLights(url, theme),
+        ),
+      ],
+    }),
   view: (h, model) =>
     h.article
       .pipe(css(articleStyle))
@@ -768,7 +814,13 @@ export const ThemingPage = Html.component({
             'Change any of the five values. The shape runs again and the theme is bound to the panel with `Theme.bindings`. Each swatch shows its value and its APCA contrast with what it pairs with: ink for the ground, panel, and rule, the dye for onDye, and the ground for the rest.',
           ),
         ]),
-        ShapeWorkbench(h, model.light, model.lightPreset, SHAPE_MESSAGES),
+        ShapeWorkbench(
+          h,
+          model.light,
+          model.lightPreset,
+          SHAPE_MESSAGES,
+          storeSource(h.props.route),
+        ),
         h.div
           .pipe(css(Design.prose))
           .children(

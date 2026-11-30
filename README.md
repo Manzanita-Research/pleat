@@ -28,10 +28,11 @@ const PostCard = <M>(h: Html.H<M>, post: Post) =>
 
 ## Packages
 
-| Package                        | What it is                                                                                                                                                                                    |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@pleat/core`](packages/core) | The algebra: `Style`, `When`, `Recipe`, `Var`, `Token`, `Theme`, `Shape`, `Global`, `Sheet`, `Calc`, `Color`, `Paint`. Depends only on Effect.                                                |
-| [`@pleat/ui`](packages/ui)     | `css()` for Effect UI builders, `withPleat()` to put each page's CSS in its head for server rendering and static generation, and `@pleat/ui/testing` to assert styles in a Scene, no browser. |
+| Package                          | What it is                                                                                                                                                                                    |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@pleat/core`](packages/core)   | The algebra: `Style`, `When`, `Recipe`, `Var`, `Token`, `Theme`, `Shape`, `Global`, `Sheet`, `Calc`, `Color`, `Paint`. Depends only on Effect.                                                |
+| [`@pleat/ui`](packages/ui)       | `css()` for Effect UI builders, `withPleat()` to put each page's CSS in its head for server rendering and static generation, and `@pleat/ui/testing` to assert styles in a Scene, no browser. |
+| [`@pleat/store`](packages/store) | A theme store on a Cloudflare Durable Object, and `Remote`, which keeps pages in step with it, live, with a version pinned for offline.                                                       |
 
 Pleat 0.2 replaces `@pleat/foldkit` with `@pleat/ui`. [Its README](packages/ui/README.md#coming-from-pleatfoldkit) lists what changed.
 
@@ -111,6 +112,8 @@ Global.theme(Shape.build(look.pipe(Shape.provide(paper))))
 ```
 
 `Shape.provide` keeps the provided values to itself, and `Shape.provideMerge` declares both. A shape that reads and writes the same tree is a transformation, such as a density or a brand that turns a hue. `Shape.decode` checks a palette from outside the program before anything is derived from it. The `/theming` page has an editor for this example.
+
+[`@pleat/store`](packages/store) serves themes like this from a Durable Object: publish four colors and a tone, and every page that reads the theme gets the whole derived theme, live.
 
 ## Effect UI Kit
 

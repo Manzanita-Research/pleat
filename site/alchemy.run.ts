@@ -33,6 +33,8 @@ export const Docs = Cloudflare.Website.StaticSite('Docs', {
       '../packages/core/package.json',
       '../packages/ui/src/**',
       '../packages/ui/package.json',
+      '../packages/store/src/**',
+      '../packages/store/package.json',
     ],
     lockfile: true,
   },

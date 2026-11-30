@@ -1,12 +1,20 @@
+import { Schema } from 'effect'
+
 import { Route } from '@effect/ui'
 
-/** The docs pages, one route each. Any other path is `NotFound`. */
+/** The docs pages, one route each. Any other path is `NotFound`. `/theming?store=<url>`
+ *  has the light editor follow a theme store, with `theme=<name>` choosing the theme. */
 export const AppRoute = Route.union({
   Home: Route.make('/'),
   Guide: Route.make('/guide'),
   Algebra: Route.make('/algebra'),
   Generative: Route.make('/generative'),
-  Theming: Route.make('/theming'),
+  Theming: Route.make('/theming', {
+    search: {
+      store: Schema.optional(Schema.String),
+      theme: Schema.optional(Schema.String),
+    },
+  }),
   UiKit: Route.make('/ui-kit'),
   Reference: Route.make('/reference'),
   NotFound: Route.make('/*'),

@@ -32,6 +32,11 @@ export const Light = Schema.Struct({
 /** A light: four colors and a tone that every kind ink shares. */
 export type Light = typeof Light.Type
 
+/** A theme store the workbench follows: its URL and the theme's name in it. */
+export const StoreSource = Schema.Struct({ url: Schema.String, theme: Schema.String })
+/** A theme store the workbench follows. */
+export type StoreSource = typeof StoreSource.Type
+
 /** The light an example stands for. */
 export const lightPreset = (preset: LightPreset): Light =>
   preset === 'Paper' ? paper : night
@@ -282,12 +287,14 @@ const RangeField = <M>(
 
 // VIEW
 
-/** Four colors and a tone in, every role of the shape out, bound to one element. */
+/** Four colors and a tone in, every role of the shape out, bound to one element. When the
+ *  light comes from a theme `store`, the caption names it. */
 export const ShapeWorkbench = <M>(
   h: Html.H<M>,
   light: Light,
   preset: Option.Option<LightPreset>,
   messages: ShapeMessages<M>,
+  store: Option.Option<StoreSource>,
 ) => {
   const theme = lit(light)
   return h.div
@@ -295,7 +302,12 @@ export const ShapeWorkbench = <M>(
     .pipe(css(workbench))
     .children(
       h.div.pipe(css(controls)).children(
-        h.span.pipe(css(caption)).children('A light: four colors and a tone'),
+        h.span.pipe(css(caption)).children(
+          Option.match(store, {
+            onNone: () => 'A light: four colors and a tone',
+            onSome: ({ theme, url }) => `A light, following ${theme} at ${url}`,
+          }),
+        ),
         PresetsView(h, preset, messages),
         COLORS.map(label => ColorField(h, label, light[LIGHT_FIELDS[label]], messages)),
         RangeField(
