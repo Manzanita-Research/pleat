@@ -1,7 +1,6 @@
-import type { Html, HtmlBuilder } from 'foldkit/html'
-
+import type { Html } from '@effect/ui/html'
 import { Style, Var } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
 // Continuous values go through a typed custom property. The rule is
 // static; each render binds one inline --progress declaration.
@@ -13,11 +12,7 @@ const fill = Style.make({
   backgroundColor: 'currentColor',
 })
 
-export const progressView = <Message>(
-  percent: number,
-  h: HtmlBuilder<Message>,
-): Html =>
-  h.div([
-    h.Role('progressbar'),
-    ...css(fill, Var.bind(progress, percent)),
-  ])
+export const Progress = <M>(h: Html.H<M>, percent: number) =>
+  h.div
+    .attr('role', 'progressbar')
+    .pipe(css(fill, Var.bind(progress, percent)))

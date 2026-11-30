@@ -8,10 +8,10 @@ packageExtensions:
   capnp-es@0.0.16:
     dependencies:
       typescript: 5.9.3
-# These versions were already pinned before the pnpm 12 migration.
-minimumReleaseAgeExclude:
-  - '@puppeteer/browsers@3.2.4'
+# Cloudflare's unenv preset names this exact version as its peer.
+overrides:
+  unenv: 2.0.0-rc.24
 
 # Alchemy uses workerd for the Cloudflare runtime.
 allowBuilds:
-  workerd@1.20260918.1: true
+  workerd@1.20261026.1: true

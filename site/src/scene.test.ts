@@ -1,24 +1,57 @@
-import { Option } from 'effect'
-import { click, expect, given, role, scene } from 'foldkit/scene'
-import { fromString } from 'foldkit/url'
-import { describe, test } from 'vitest'
+import { Effect } from 'effect'
 
-import { init, update, view } from './main.ts'
+import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
+import { describe, expect, it } from '@effect/vitest'
+import { computedStyle, styleOf } from '@pleat/ui/testing'
 
-const initialModel = init(Option.getOrThrow(fromString('https://pleat.example/'))).model
+import { button, tokens } from './design.ts'
+import { HomePage } from './view/home.ts'
+
+const save = HtmlLocator.role('button', { name: 'Save changes' })
+const saving = HtmlLocator.role('button', { name: 'Saving…' })
 
 describe('recipe playground', () => {
-  test('the view wires recipe choices and pending state to the Model', () => {
-    scene(
-      { update, view },
-      given(initialModel),
-      expect(role('button', { name: 'Save changes' })).toExist(),
-      click(role('button', { name: 'Quiet' })),
-      click(role('button', { name: 'Large' })),
-      click(role('button', { name: 'true' })),
-      expect(role('button', { name: 'Saving…' })).toExist(),
-      click(role('button', { name: 'false' })),
-      expect(role('button', { name: 'Save changes' })).toExist(),
-    )
-  })
+  it.effect('the view wires recipe choices and pending state to the Model', () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(HomePage, {})
+      s.expect(save).toExist()
+      expect(styleOf(s.get(save))).toBe(
+        button({ tone: 'Primary', size: 'Medium', isPending: false }),
+      )
+
+      s.click(HtmlLocator.role('button', { name: 'Quiet' }))
+        .click(HtmlLocator.role('button', { name: 'Large' }))
+        .click(HtmlLocator.role('button', { name: 'true' }))
+        .expect(saving)
+        .toExist()
+      expect(styleOf(s.get(saving))).toBe(
+        button({ tone: 'Quiet', size: 'Large', isPending: true }),
+      )
+
+      s.click(HtmlLocator.role('button', { name: 'false' }))
+        .expect(save)
+        .toExist()
+    }),
+  )
+
+  it.effect(
+    'the choices are pressed buttons, and the pressed one is styled as such',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(HomePage, {})
+        const quiet = HtmlLocator.role('button', { name: 'Quiet' })
+        s.expect(quiet).toHaveAttribute('aria-pressed', 'false')
+        const before = computedStyle(s.get(quiet))
+        s.click(quiet).expect(quiet).toHaveAttribute('aria-pressed', 'true')
+        // The pressed look is a condition on aria-pressed, so every choice carries the
+        // same style and only the attribute moves.
+        const neutral = HtmlLocator.role('button', { name: 'Neutral' })
+        expect(styleOf(s.get(quiet))).toBe(styleOf(s.get(neutral)))
+        expect(before.backgroundColor).toBe('transparent')
+        expect(computedStyle(s.get(quiet)).backgroundColor).toBe(
+          tokens.color.ink.reference,
+        )
+        expect(computedStyle(s.get(neutral)).backgroundColor).toBe('transparent')
+      }),
+  )
 })

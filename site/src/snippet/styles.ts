@@ -15,8 +15,8 @@ export const link = Style.make({
   }),
 )
 
-// Inside a hovered element marked `row`, and for @foldkit/ui's
-// data-selected state.
+// Inside a hovered element marked `row`, and for the
+// data-selected state @effect/ui-kit sets.
 export const row = When.marker('row')
 export const rowLabel = Style.make({ color: color.ink }).pipe(
   Style.when(When.within(row, When.hover), { color: color.accent }),

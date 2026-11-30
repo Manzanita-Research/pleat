@@ -1,7 +1,6 @@
-import type { Html, HtmlBuilder } from 'foldkit/html'
-
+import type { Html } from '@effect/ui/html'
 import { Color, Global, Style, When } from '@pleat/core'
-import { css } from '@pleat/foldkit'
+import { css } from '@pleat/ui'
 
 import * as Design from '../design.ts'
 
@@ -123,14 +122,12 @@ const heights = {
   Small: Style.make({ height: 'clamp(7rem, 16vw, 10rem)' }),
 } as const
 
+/** The heights the pleat comes in. */
 export type PleatSize = keyof typeof heights
 
 /** The pleat: a strip of faces that opens under the pointer. Decorative. */
-export const pleatView = <Message>(
-  h: HtmlBuilder<Message>,
-  size: PleatSize = 'Hero',
-): Html =>
-  h.div(
-    [h.AriaHidden(true), ...css(strip, heights[size])],
-    delays.map(delay => h.div([...css(faceStyle, delay)])),
-  )
+export const Pleats = <M>(h: Html.H<M>, size: PleatSize = 'Hero') =>
+  h.div
+    .attr('aria-hidden', 'true')
+    .pipe(css(strip, heights[size]))
+    .children(delays.map(delay => h.div.pipe(css(faceStyle, delay))))

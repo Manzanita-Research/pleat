@@ -6,6 +6,7 @@ const { color, font, radius, shadow, space, text } = tokens
 
 // BUTTONS
 
+/** A kit button. Disabled outranks hover and press, so a disabled one stays still. */
 export const uiButton = Recipe.make({
   name: 'UiButton',
   base: Style.make({
@@ -24,8 +25,8 @@ export const uiButton = Recipe.make({
       transition: 'background-color 140ms, border-color 140ms',
     }),
     Style.when(When.active, { translate: '0 1px' }),
-    // Foldkit UI sets data-disabled and aria-disabled. Disabled outranks
-    // hover and press, so these win whatever else holds.
+    // @effect/ui-kit sets data-disabled on every part of a disabled
+    // control, and the native attribute on a button.
     Style.when(When.disabled, {
       opacity: 0.5,
       cursor: 'not-allowed',
@@ -48,13 +49,8 @@ export const uiButton = Recipe.make({
         color: color.ink,
       }).pipe(
         Style.when(When.hover, { borderColor: color.muted }),
+        // A Menu trigger gets data-popup-open while its popup shows.
         Style.when(When.open, { borderColor: color.accent }),
-      ),
-      Quiet: Style.make({
-        backgroundColor: 'transparent',
-        color: color.ink,
-      }).pipe(
-        Style.when(When.hover, { backgroundColor: color.sunken }),
       ),
     },
     size: {
@@ -75,8 +71,10 @@ export const uiButton = Recipe.make({
 
 // TRIGGERS
 
+/** Marks a trigger, so the parts inside it can follow its state. */
 export const trigger = When.marker('ui-trigger')
 
+/** A button that opens a popup or a panel. */
 export const triggerButton = uiButton({ tone: 'Neutral' }).pipe(
   Style.merge(Style.mark(trigger)),
   Style.merge(
@@ -107,39 +105,47 @@ export const chevron = Style.make({
   }),
 )
 
-// FLOATING PANELS
+// POPUPS
 
-/** Menu, Listbox, and Combobox panels. Foldkit UI positions them inline, so this
- *  leaves position alone and styles the surface and its transition. */
-export const panel = Style.make({
-  minWidth: 'var(--button-width, 13rem)',
+/** The positioner is a manual popover. The kit places it inline; this
+ *  takes off the border, padding, and background the browser gives it. */
+export const positioner = Style.make({
+  padding: 0,
+  border: 'none',
+  backgroundColor: 'transparent',
+  overflow: 'visible',
+  outline: 'none',
+})
+
+/** The popup's open look is its base. data-starting-style holds for the
+ *  first frame after it opens, and data-ending-style while it closes. */
+export const popup = Style.make({
+  minWidth: 'max(var(--anchor-width), 13rem)',
   padding: space[1],
   backgroundColor: color.surface,
+  color: color.ink,
   border: `1px solid ${color.line}`,
   borderRadius: radius.md,
   boxShadow: shadow.raised,
   outline: 'none',
-  zIndex: 30,
-  transformOrigin: 'top',
+  // The kit sets this on the positioner, by the side it opened on.
+  transformOrigin: 'var(--transform-origin)',
 }).pipe(
-  // Foldkit UI writes the side it placed the panel on to data-placement.
-  Style.when(When.data('placement', 'top'), {
-    transformOrigin: 'bottom',
-  }),
-  // The panel's open look is its base. data-closed holds at the start of
-  // entering and the end of leaving, and data-transition holds throughout.
-  Style.when(When.all(When.motionSafe, When.transitioning), {
+  Style.when(When.motionSafe, {
     transition: 'opacity 150ms ease, scale 150ms ease',
   }),
-  Style.when(When.closed, { opacity: 0, scale: '0.96' }),
+  Style.when(When.starting, { opacity: 0, scale: '0.96' }),
+  Style.when(When.ending, { opacity: 0, scale: '0.96' }),
+  // Opened or closed from the keyboard: no animation. Instant outranks
+  // starting and ending.
+  Style.when(When.instant, { transitionDuration: '0s' }),
 )
 
-// OPTIONS
+// ITEMS
 
-export const option = When.marker('ui-option')
-
-export const optionItem = Recipe.make({
-  name: 'Option',
+/** A Menu item: highlighted under the pointer or the arrow keys. */
+export const menuItem = Recipe.make({
+  name: 'MenuItem',
   base: Style.make({
     display: 'flex',
     alignItems: 'center',
@@ -149,11 +155,10 @@ export const optionItem = Recipe.make({
     borderRadius: 6,
     fontSize: text.sm,
     color: color.ink,
+    outline: 'none',
     cursor: 'default',
     userSelect: 'none',
   }).pipe(
-    Style.merge(Style.mark(option)),
-    // data-active: the item the pointer or the arrow keys are on.
     Style.when(When.highlighted, { backgroundColor: color.sunken }),
     Style.when(When.disabled, { opacity: 0.45 }),
   ),
@@ -170,20 +175,7 @@ export const optionItem = Recipe.make({
   defaults: { tone: 'Default' },
 })
 
-/** A check mark that shows when the option it sits in is selected. */
-export const optionCheck = Style.make({
-  width: 5,
-  height: 9,
-  marginInlineStart: 'auto',
-  marginTop: -3,
-  borderRight: `2px solid ${color.accent}`,
-  borderBottom: `2px solid ${color.accent}`,
-  rotate: '45deg',
-  opacity: 0,
-}).pipe(
-  Style.when(When.within(option, When.selected), { opacity: 1 }),
-)
-
+/** A line between groups of items. */
 export const separator = Style.make({
   height: 1,
   marginBlock: space[1],
@@ -191,26 +183,15 @@ export const separator = Style.make({
   backgroundColor: color.line,
 })
 
-// FIELDS
+// LAYOUT
 
-export const field = Style.make({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'flex-start',
-  gap: space[2],
-})
-
-export const fieldLabel = Style.make({
-  fontSize: text.sm,
-  fontWeight: 600,
-  color: color.ink,
-})
-
+/** A short line of supporting text. */
 export const hint = Style.make({
   fontSize: text.xs,
   color: color.muted,
 })
 
+/** Items in a row that wraps. */
 export const cluster = Style.make({
   display: 'flex',
   flexWrap: 'wrap',
@@ -218,6 +199,7 @@ export const cluster = Style.make({
   gap: space[3],
 })
 
+/** Items in a narrow column. */
 export const column = Style.make({
   display: 'flex',
   flexDirection: 'column',
@@ -226,7 +208,7 @@ export const column = Style.make({
   maxWidth: '26rem',
 })
 
-/** Content that fills a trigger or an option, with its ends pushed apart. */
+/** Content that fills a trigger, with its ends pushed apart. */
 export const spread = Style.make({
   display: 'flex',
   alignItems: 'center',
