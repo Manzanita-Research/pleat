@@ -127,7 +127,11 @@ const driveMenu = async (page: Page): Promise<void> => {
 
   // Escape closes it, and the trigger returns to its resting border.
   await page.keyboard.press('Escape')
-  await page.waitForSelector('[data-testid="menu-popup"][data-closed]', { timeout: 5000 })
+  // NOTE: a closed popup is hidden, so wait for it to be attached, not visible.
+  await page.waitForSelector('[data-testid="menu-popup"][data-closed]', {
+    state: 'attached',
+    timeout: 5000,
+  })
   expect(await page.getAttribute('[data-testid="menu-trigger"]', 'aria-expanded')).toBe(
     'false',
   )
