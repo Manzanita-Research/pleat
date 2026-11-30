@@ -146,6 +146,7 @@ const PAGES = [
     status: 200,
   },
   { path: '/ui-kit', name: 'ui-kit', title: 'Effect UI Kit | Pleat', status: 200 },
+  { path: '/contrast', name: 'contrast', title: 'Contrast | Pleat', status: 200 },
   { path: '/reference', name: 'reference', title: 'Reference | Pleat', status: 200 },
   { path: '/no-such-page', name: 'not-found', title: 'Not found | Pleat', status: 404 },
 ] as const
@@ -319,6 +320,56 @@ describe('the kit page', () => {
       await closed.first().click()
       await expect.poll(() => closed.count()).toBe(closedBefore - 1)
       await page.waitForSelector('[data-demo="collapsible"] button[data-panel-open]')
+      expect(problems).toEqual([])
+    } finally {
+      await page.close()
+    }
+  })
+})
+
+describe('the contrast page', () => {
+  test('a slider rescores the pairs and repaints the preview', async () => {
+    const { page, problems } = await visit('/contrast')
+    try {
+      await hydrate(page)
+      const demo = page.locator('[data-demo="contrast"]')
+      const orange = demo.locator(
+        '[role="group"][aria-label="Starting palette"] button',
+        {
+          hasText: 'Orange button',
+        },
+      )
+      const onAccent = demo.locator('[role="group"][aria-label="Color to edit"] button', {
+        hasText: 'On accent',
+      })
+      // The sliders are Lightness, Chroma, and Hue, in that order.
+      const lightness = demo.locator('input[type="range"]').first()
+      const apcaScore = demo.locator('[data-pair="Button label"] [data-metric="APCA"]')
+      const wcagScore = demo.locator('[data-pair="Button label"] [data-metric="WCAG 2"]')
+      const share = demo.locator(
+        '[role="group"][aria-label="Preview of the palette"] span',
+        {
+          hasText: /^Share$/,
+        },
+      )
+      const labelColor = () => share.evaluate(element => getComputedStyle(element).color)
+
+      // The orange palette starts with black on the button: WCAG 2 passes it, APCA doesn't.
+      expect(await orange.getAttribute('aria-pressed')).toBe('true')
+      expect(await onAccent.getAttribute('aria-pressed')).toBe('true')
+      expect(await apcaScore.textContent()).toContain('Fail')
+      expect(await wcagScore.textContent()).toContain('Pass')
+      const blackLabel = await labelColor()
+      await demo.screenshot({ path: join(SCREENSHOTS, 'contrast-black-label.png') })
+
+      await lightness.fill('100')
+      // White on the same orange: the metrics trade places, the preview's label follows
+      // its token binding, and the palette is no longer the preset.
+      await expect.poll(() => apcaScore.textContent()).toContain('Pass')
+      await expect.poll(() => wcagScore.textContent()).toContain('Fail')
+      await expect.poll(labelColor).not.toBe(blackLabel)
+      expect(await orange.getAttribute('aria-pressed')).toBe('false')
+      await demo.screenshot({ path: join(SCREENSHOTS, 'contrast-white-label.png') })
       expect(problems).toEqual([])
     } finally {
       await page.close()

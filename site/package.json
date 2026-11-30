@@ -20,6 +20,7 @@
     "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@6679263b0b1ee6560c71656d39a2ae559b06a27c",
     "@pleat/core": "workspace:^",
     "@pleat/ui": "workspace:^",
+    "colorjs.io": "0.7.1",
     "effect": "4.1.7"
   },
   "devDependencies": {

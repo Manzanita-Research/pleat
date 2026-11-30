@@ -19,6 +19,7 @@ const PAGES = [
   'generative.html',
   'reference.html',
   'ui-kit.html',
+  'contrast.html',
   '404.html',
 ]
 

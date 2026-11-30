@@ -8,6 +8,7 @@ export const AppRoute = Route.union({
   Generative: Route.make('/generative'),
   Theming: Route.make('/theming'),
   UiKit: Route.make('/ui-kit'),
+  Contrast: Route.make('/contrast'),
   Reference: Route.make('/reference'),
   NotFound: Route.make('/*'),
 })
@@ -32,6 +33,8 @@ export const pageHref = (tag: Exclude<PageTag, 'NotFound'>): string => {
       return AppRoute.Theming.href()
     case 'UiKit':
       return AppRoute.UiKit.href()
+    case 'Contrast':
+      return AppRoute.Contrast.href()
     case 'Reference':
       return AppRoute.Reference.href()
   }
@@ -48,6 +51,7 @@ export const PATHS: ReadonlyArray<string> = [
   '/generative',
   '/theming',
   '/ui-kit',
+  '/contrast',
   '/reference',
   NOT_FOUND_PATH,
 ]

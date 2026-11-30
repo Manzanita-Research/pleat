@@ -1,10 +1,12 @@
 import { Effect } from 'effect'
 
 import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
+import { Locator } from '@effect/ui/testing'
 import { describe, expect, it } from '@effect/vitest'
 import { computedStyle, styleOf } from '@pleat/ui/testing'
 
 import { button, tokens } from './design.ts'
+import { ContrastPage } from './view/contrast.ts'
 import { HomePage } from './view/home.ts'
 
 const save = HtmlLocator.role('button', { name: 'Save changes' })
@@ -53,5 +55,43 @@ describe('recipe playground', () => {
         )
         expect(computedStyle(s.get(neutral)).backgroundColor).toBe('transparent')
       }),
+  )
+})
+
+const buttonLabel = (metric: string) =>
+  Locator.inside(
+    Locator.attr('data-pair', 'Button label'),
+    Locator.attr('data-metric', metric),
+  )
+
+describe('contrast workbench', () => {
+  it.effect('a slider rescores the pairs and the decode as the reader edits', () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(ContrastPage, {})
+      const orange = HtmlLocator.role('button', { name: 'Orange button' })
+      const lightness = HtmlLocator.label('Lightness', { exact: false })
+      // Black on #ff6600: WCAG 2 passes it and APCA doesn't.
+      s.expect(orange)
+        .toHaveAttribute('aria-pressed', 'true')
+        .expect(HtmlLocator.role('button', { name: 'On accent' }))
+        .toHaveAttribute('aria-pressed', 'true')
+        .expect(buttonLabel('APCA'))
+        .toHaveText(/Fail$/)
+        .expect(buttonLabel('WCAG 2'))
+        .toHaveText(/Pass$/)
+        .expect(Locator.text('Theme.decode rejects these values', { exact: true }))
+        .toExist()
+
+      // White on the same orange: the metrics trade places.
+      s.type(lightness, '100')
+        .expect(lightness)
+        .toHaveValue('100')
+        .expect(buttonLabel('APCA'))
+        .toHaveText(/Pass$/)
+        .expect(buttonLabel('WCAG 2'))
+        .toHaveText(/Fail$/)
+        .expect(orange)
+        .toHaveAttribute('aria-pressed', 'false')
+    }),
   )
 })

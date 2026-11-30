@@ -6,6 +6,7 @@ import { Html, HtmlHead } from '@effect/ui/html'
 import { FONT_URLS } from './design.ts'
 import { AppRoute } from './route.ts'
 import { AlgebraPage } from './view/algebra.ts'
+import { ContrastPage } from './view/contrast.ts'
 import { GenerativePage } from './view/generative.ts'
 import { GuidePage } from './view/guide.ts'
 import { HomePage } from './view/home.ts'
@@ -55,6 +56,7 @@ const routeTitle = (route: AppRoute): string =>
     Generative: () => `Generative interfaces | ${TITLE_SUFFIX}`,
     Theming: () => `Theming | ${TITLE_SUFFIX}`,
     UiKit: () => `Effect UI Kit | ${TITLE_SUFFIX}`,
+    Contrast: () => `Contrast | ${TITLE_SUFFIX}`,
     Reference: () => `Reference | ${TITLE_SUFFIX}`,
     NotFound: () => `Not found | ${TITLE_SUFFIX}`,
   })
@@ -116,6 +118,7 @@ export const App = Html.component({
         Generative: route => GenerativePage(h, { key: AppRoute.printPath(route) }),
         Theming: route => ThemingPage(h, { key: AppRoute.printPath(route) }),
         UiKit: () => UiKitPage(h),
+        Contrast: route => ContrastPage(h, { key: AppRoute.printPath(route) }),
         Reference: () => ReferencePage(h),
         NotFound: () => NotFoundPage(h),
       }),

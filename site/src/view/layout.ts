@@ -313,6 +313,7 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
     links: [
       ['The algebra', 'Algebra'],
       ['Theming', 'Theming'],
+      ['Contrast', 'Contrast'],
     ],
   },
   {
