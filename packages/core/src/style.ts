@@ -13,7 +13,14 @@ import {
 } from './declarations.ts'
 import { digest, hash32 } from './hash.ts'
 import { overlapsPartially, shadows } from './property.ts'
-import { type Atom, compareAtoms, insert, makeAtom, registerAtom } from './sheet.ts'
+import {
+  type Atom,
+  atomOf,
+  compareAtoms,
+  insert,
+  makeAtom,
+  registerAtom,
+} from './sheet.ts'
 import type { Value } from './var.ts'
 import * as When from './when.ts'
 
@@ -432,6 +439,49 @@ export const resolve = (
     resolved.set(atom.property, atom.value)
   }
   return Object.fromEntries(resolved)
+}
+
+// CLASS NAMES
+
+/** A class attribute value split into the style its Pleat classes spell and the tokens
+ *  Pleat does not own. See {@link fromClassName}. */
+export type FromClassName = Readonly<{
+  /** The style made of every Pleat class in the value. */
+  style: Style
+  /** The other tokens, in the order they were written. */
+  rest: ReadonlyArray<string>
+}>
+
+const NO_TOKENS: ReadonlyArray<string> = Object.freeze([])
+// NOTE: a class attribute separates tokens with ASCII whitespace only.
+const ASCII_WHITESPACE = /[\t\n\f\r ]+/
+
+/** Reads a class attribute value back into a style. A class counts as Pleat's when a
+ *  style defined in this program produced it; every other token comes back in `rest`.
+ *
+ *  `fromClassName(style.className).style` is `style`, which is what lets a view adapter
+ *  merge new styles into an element that already has some, rather than piling classes up
+ *  and leaving the cascade to pick. A value that holds two styles' classes side by side
+ *  reads as the style the browser would have applied. */
+export const fromClassName = (className: string): FromClassName => {
+  const whole = interned.get(className)
+  if (whole !== undefined) {
+    return { style: whole, rest: NO_TOKENS }
+  }
+  const atoms: Array<Atom> = []
+  const rest: Array<string> = []
+  for (const token of className.split(ASCII_WHITESPACE)) {
+    if (token === '') {
+      continue
+    }
+    const atom = atomOf(token)
+    if (atom === undefined) {
+      rest.push(token)
+    } else {
+      atoms.push(atom)
+    }
+  }
+  return { style: fromWrites(atoms.sort(compareAtoms)), rest }
 }
 
 // RENDERING

@@ -118,7 +118,8 @@ const byPrecedence = (condition: Condition): ReadonlyArray<Atom> =>
  *  that extends another (`all(dark, hover)` over `hover`) outranks it.
  *
  *  Atom ranks, weakest to strongest: environment (`@media`, `@container`), ancestors and
- *  siblings (`within`, `precededBy`, `has`), element state (`[data-open]`, `[data-selected]`), interaction
+ *  siblings (`within`, `precededBy`, `has`), element state (`[data-open]`, `[data-selected]`,
+ *  `[data-starting-style]`), interaction
  *  (`:hover` < `:focus` < `:focus-visible` < `:active`), terminal state (invalid, disabled),
  *  pseudo-elements. */
 export const compare = (left: Condition, right: Condition): number => {
@@ -158,6 +159,7 @@ const Rank = {
   selected: 320,
   highlighted: 330,
   transition: 340,
+  instant: 345,
   hover: 410,
   focusWithin: 415,
   focus: 420,
@@ -197,7 +199,9 @@ export const pseudo = (selector: string, rank: number = Rank.structure): Conditi
 }
 
 /** The element has `data-<name>` (any value), or `data-<name>="<value>"` when `value` is given.
- *  Foldkit UI components describe their state this way: `data-open`, `data-selected`. */
+ *  `@effect/ui-kit` parts describe their state this way. The states most styles need have
+ *  named conditions below; reach for `data` for the rest, such as `data('today')` on a
+ *  Calendar day or `data('swiping')` on a Drawer. */
 export const data = (name: string, value?: string): Condition => {
   assertAttributeName(name)
   return fromAtoms([
@@ -233,7 +237,8 @@ export const focusWithin: Condition = stateSelector(':focus-within', Rank.focusW
 export const active: Condition = stateSelector(':active', Rank.active)
 
 /** The element is disabled: native `:disabled`, `data-disabled`, or `aria-disabled="true"`.
- *  Foldkit UI sets the last two, so disabled outranks hover and press. */
+ *  `@effect/ui-kit` sets `data-disabled` on every part of a disabled control, so disabled
+ *  outranks hover and press. */
 export const disabled: Condition = stateSelector(
   ':disabled, [data-disabled], [aria-disabled="true"]',
   Rank.disabled,
@@ -242,6 +247,22 @@ export const disabled: Condition = stateSelector(
 export const invalid: Condition = stateSelector(
   '[data-invalid], [aria-invalid="true"]',
   Rank.invalid,
+)
+/** A Field part whose control passed validation (`data-valid`). */
+export const valid: Condition = stateSelector('[data-valid]', Rank.data)
+/** A Field part whose control has been focused and left (`data-touched`). */
+export const touched: Condition = stateSelector('[data-touched]', Rank.data)
+/** A Field part whose control's value differs from its initial value (`data-dirty`). */
+export const dirty: Condition = stateSelector('[data-dirty]', Rank.data)
+/** A Field part whose control holds a value (`data-filled`). */
+export const filled: Condition = stateSelector('[data-filled]', Rank.data)
+/** A part of a control that has focus (`data-focused`), such as a Field's label while its
+ *  input is focused. For the focused element itself, use {@link focus}. */
+export const focused: Condition = stateSelector('[data-focused]', Rank.focusWithin)
+/** The element is required: native `:required`, `data-required`, or `aria-required="true"`. */
+export const required: Condition = stateSelector(
+  ':required, [data-required], [aria-required="true"]',
+  Rank.readonly,
 )
 /** The element is read-only: `data-readonly` or `aria-readonly="true"`. Native `:read-only`
  *  is left out because it matches every element that is not editable. */
@@ -255,8 +276,8 @@ export const checked: Condition = stateSelector(
   Rank.selected,
 )
 /** The element is in a mixed state: native `:indeterminate`, `data-indeterminate`, or
- *  `aria-checked="mixed"`. Foldkit UI's Checkbox sets the last two in place of
- *  `data-checked`, so a mixed checkbox matches this and not {@link checked}. */
+ *  `aria-checked="mixed"`. A mixed `@effect/ui-kit` Checkbox sets these in place of
+ *  `data-checked`, so it matches this and not {@link checked}. */
 export const indeterminate: Condition = stateSelector(
   ':indeterminate, [data-indeterminate], [aria-checked="mixed"]',
   Rank.selected,
@@ -266,32 +287,71 @@ export const selected: Condition = stateSelector(
   '[data-selected], [aria-selected="true"]',
   Rank.selected,
 )
+/** A toggle that is on: `data-pressed` or `aria-pressed="true"`. For a pointer or key held
+ *  down on the element, use {@link active}. */
+export const pressed: Condition = stateSelector(
+  '[data-pressed], [aria-pressed="true"]',
+  Rank.selected,
+)
 /** The element is the current item: `data-current` or `aria-current` other than `false`. */
 export const current: Condition = stateSelector(
   '[data-current], [aria-current]:not([aria-current="false"])',
   Rank.selected,
 )
-/** The element is open: `data-open` or `aria-expanded="true"`. */
+/** The element is open, or is the trigger of something open. `@effect/ui-kit` writes
+ *  `data-open` on popups and panels, `data-popup-open` on the triggers of popups (Menu,
+ *  Select, Dialog, Tooltip), and `data-panel-open` on the triggers of panels (Collapsible,
+ *  Accordion). `aria-expanded="true"` and the native `open` attribute of `details` and
+ *  `dialog` match too. */
 export const open: Condition = stateSelector(
-  '[data-open], [aria-expanded="true"]',
+  '[data-open], [data-popup-open], [data-panel-open], [aria-expanded="true"], [open]',
   Rank.open,
 )
-/** The element is the highlighted option of a menu, listbox, or combobox (`data-active` in
- *  Foldkit UI). In a Foldkit UI RadioGroup, `data-active` marks the option that holds the
- *  roving tab stop, even while the group has no focus, so use {@link focusVisible} to show
- *  keyboard focus there. */
-export const highlighted: Condition = stateSelector('[data-active]', Rank.highlighted)
-/** A transitioning element in its closed state (`data-closed`). */
-export const closed: Condition = stateSelector('[data-closed]', Rank.transition)
-/** A transitioning element while it enters (`data-enter`). */
-export const entering: Condition = stateSelector('[data-enter]', Rank.transition)
-/** A transitioning element while it leaves (`data-leave`). */
-export const leaving: Condition = stateSelector('[data-leave]', Rank.transition)
-/** An element with an active transition (`data-transition`). */
+/** A popup or panel that is closed but still in the page (`data-closed`), which is where
+ *  its exit transition ends. */
+export const closed: Condition = stateSelector('[data-closed]', Rank.open)
+/** The highlighted item of a Menu, Select, or Combobox (`data-highlighted`): the one the
+ *  pointer is over or the arrow keys have reached. */
+export const highlighted: Condition = stateSelector(
+  '[data-highlighted]',
+  Rank.highlighted,
+)
+/** The first frame of an element that is animating in (`data-starting-style`). Declare
+ *  where the enter transition starts from here.
+ *
+ *  ```ts
+ *  const popup = Style.make({ opacity: 1, transition: 'opacity 120ms' }).pipe(
+ *    Style.when(When.starting, { opacity: 0 }),
+ *    Style.when(When.ending, { opacity: 0 }),
+ *  )
+ *  ``` */
+export const starting: Condition = stateSelector('[data-starting-style]', Rank.transition)
+/** An element that is animating out (`data-ending-style`). Declare where the exit
+ *  transition ends here. */
+export const ending: Condition = stateSelector('[data-ending-style]', Rank.transition)
+/** An element with a transition in flight (`data-transitioning`). */
 export const transitioning: Condition = stateSelector(
-  '[data-transition]',
+  '[data-transitioning]',
   Rank.transition,
 )
+/** A popup that should move without animating (`data-instant`), such as a tooltip shown
+ *  right after another closed, or a menu opened from the keyboard. Outranks
+ *  {@link starting} and {@link ending}, so `transitionDuration: '0s'` here wins. */
+export const instant: Condition = stateSelector('[data-instant]', Rank.instant)
+
+/** The side of its anchor a positioned popup ended up on (`data-side`), after any flip. */
+export const side = (
+  value: 'top' | 'bottom' | 'left' | 'right' | 'inline-start' | 'inline-end',
+): Condition => data('side', value)
+/** How a positioned popup is aligned along its anchor (`data-align`). */
+export const align = (value: 'start' | 'center' | 'end'): Condition =>
+  data('align', value)
+/** The orientation of a Slider, Tabs list, Toolbar, Separator, or ScrollArea part
+ *  (`data-orientation`, or `aria-orientation`). */
+export const orientation = (value: 'horizontal' | 'vertical'): Condition =>
+  stateSelector(`[data-orientation="${value}"], [aria-orientation="${value}"]`, Rank.data)
+/** A positioned popup whose anchor has scrolled out of view (`data-anchor-hidden`). */
+export const anchorHidden: Condition = stateSelector('[data-anchor-hidden]', Rank.data)
 
 /** The element is the first of its siblings. */
 export const firstChild: Condition = pseudo(':first-child')
@@ -303,8 +363,12 @@ export const odd: Condition = pseudo(':nth-child(odd)')
 export const even: Condition = pseudo(':nth-child(even)')
 /** The element has no children. */
 export const empty: Condition = pseudo(':empty')
-/** An input showing its placeholder. */
-export const placeholderShown: Condition = pseudo(':placeholder-shown')
+/** A control showing its placeholder: an input (`:placeholder-shown`), or a Select or
+ *  Combobox value with nothing chosen (`data-placeholder`). */
+export const placeholderShown: Condition = stateSelector(
+  ':placeholder-shown, [data-placeholder]',
+  Rank.structure,
+)
 
 // RELATIONAL CONDITIONS
 

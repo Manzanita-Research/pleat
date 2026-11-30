@@ -1,20 +1,20 @@
 {
-  "name": "@pleat/foldkit",
-  "version": "0.1.0",
-  "description": "Pleat styles in Foldkit views, plus server and static rendering.",
+  "name": "@pleat/ui",
+  "version": "0.2.0",
+  "description": "Pleat styles in Effect UI views, with server rendering and Story helpers.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Manzanita-Research/pleat.git",
-    "directory": "packages/foldkit"
+    "directory": "packages/ui"
   },
   "keywords": [
-    "foldkit",
+    "effect-ui",
+    "effect",
     "css",
     "atomic-css",
-    "effect",
     "ssr"
   ],
   "exports": {
@@ -27,6 +27,11 @@
       "@pleat/source": "./src/server.ts",
       "types": "./dist/server.d.ts",
       "import": "./dist/server.js"
+    },
+    "./testing": {
+      "@pleat/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
     }
   },
   "files": [
@@ -42,13 +47,14 @@
     "@pleat/core": "workspace:^"
   },
   "peerDependencies": {
-    "effect": "^4.0.0",
-    "foldkit": ">=0.165.0"
+    "@effect/ui": "*",
+    "effect": "^4.1.4"
   },
   "devDependencies": {
-    "@effect/platform-browser": "4.0.0",
-    "effect": "4.0.0",
-    "foldkit": "0.167.0",
-    "vitest": "5.0.3"
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263b0b1ee6560c71656d39a2ae559b06a27c",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@6679263b0b1ee6560c71656d39a2ae559b06a27c",
+    "@effect/vitest": "4.1.7",
+    "effect": "4.1.7",
+    "vitest": "5.1.1"
   }
 }
