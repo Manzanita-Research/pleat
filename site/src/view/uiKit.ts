@@ -71,10 +71,13 @@ const headCell = Style.merge(
   Style.make({ color: color.muted, whiteSpace: 'nowrap' }),
 )
 
-const monoCell = Style.merge(
+// NOTE: a selector list is long, so it wraps and leaves room for the third column.
+const selectorCell = Style.merge(
   cell,
-  Style.make({ fontFamily: font.mono, fontSize: text.xs, whiteSpace: 'nowrap' }),
+  Style.make({ fontFamily: font.mono, fontSize: text.xs }),
 )
+
+const conditionCell = Style.merge(selectorCell, Style.make({ whiteSpace: 'nowrap' }))
 
 // NOTE: listings here run long, so each scrolls inside a frame of its own.
 const listing = Style.make({
@@ -168,8 +171,8 @@ const StateTable = <M>(h: Html.H<M>) =>
           h.tbody(
             STATES.map(([condition, selector, setOn]) =>
               h.tr(
-                h.td.pipe(css(monoCell)).children(condition),
-                h.td.pipe(css(monoCell)).children(selector),
+                h.td.pipe(css(conditionCell)).children(condition),
+                h.td.pipe(css(selectorCell)).children(selector),
                 h.td.pipe(css(cell)).children(setOn),
               ),
             ),
@@ -234,7 +237,7 @@ export const UiKitPage = <M>(h: Html.H<M>) =>
         Bullets(h, [
           'Popups render in the top layer as manual popovers. Reset the border, padding, and background the browser gives the positioner, and style the popup inside it.',
           'Inline styles beat classes. The kit places popups inline and measures sizes into CSS variables such as `--anchor-width`, `--transform-origin`, and `--collapsible-panel-height`. Read them; leave position to the kit.',
-          'A Menu opened from the keyboard sets `data-instant`. `When.instant` outranks `When.starting` and `When.ending`, so a zero duration there wins.',
+          'A Menu opened by pressing Enter on its trigger sets `data-instant`. `When.instant` outranks `When.starting`, `When.ending`, and `When.motionSafe`, so a zero duration there wins.',
         ]),
       ]),
       DemoSection(

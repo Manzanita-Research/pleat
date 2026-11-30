@@ -260,11 +260,27 @@ describe('the kit page', () => {
       const trigger = demo.locator('button', { hasText: 'Actions' })
       const items = page.locator('[role="menuitem"]')
 
+      const popup = page.locator('[role="menu"]')
+      const popupStyle = (property: 'opacity' | 'transitionDuration') =>
+        popup.evaluate((element, name) => getComputedStyle(element)[name], property)
+
+      // Enter on the trigger opens the Menu from the keyboard. The kit marks that
+      // `data-instant`, and When.instant outranks the popup's transition.
+      await trigger.focus()
+      await page.keyboard.press('Enter')
+      await page.waitForSelector('[role="menu"][data-open][data-instant]')
+      expect(await popupStyle('transitionDuration')).toBe('0s')
+      await page.keyboard.press('Escape')
+      await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('false')
+      await expect.poll(() => page.locator('[role="menu"][data-open]').count()).toBe(0)
+
       await trigger.focus()
       await page.keyboard.press('ArrowDown')
       await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('true')
       await page.waitForSelector('[role="menu"][data-open]')
       await page.waitForSelector('[role="menuitem"][data-highlighted]')
+      // The popup enters from When.starting and settles fully opaque.
+      await expect.poll(() => popupStyle('opacity'), { timeout: 5000 }).toBe('1')
 
       // When.highlighted gives one item, and only that one, its background.
       const backgrounds = await items.evaluateAll(elements =>
