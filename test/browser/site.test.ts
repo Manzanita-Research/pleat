@@ -12,7 +12,8 @@ import { launch } from './chromium.ts'
 // The claim under test: the docs site, as built, works in a browser. Each prerendered page
 // hydrates without an error, keeps the one sheet the server sent, and answers a reader's
 // clicks and keys; a link moves between pages without a reload. The kit page's parts change
-// their computed styles when their state changes. Run `pnpm site:build` first.
+// their computed styles when their state changes, and the theming page's shape workbench
+// rebinds its theme when a reader picks another light. Run `pnpm site:build` first.
 
 const CLIENT = fileURLToPath(new URL('../../site/dist/client', import.meta.url))
 const SCREENSHOTS = fileURLToPath(new URL('./screenshots', import.meta.url))
@@ -319,6 +320,37 @@ describe('the kit page', () => {
       await closed.first().click()
       await expect.poll(() => closed.count()).toBe(closedBefore - 1)
       await page.waitForSelector('[data-demo="collapsible"] button[data-panel-open]')
+      expect(problems).toEqual([])
+    } finally {
+      await page.close()
+    }
+  })
+})
+
+describe('the theming page', () => {
+  test('a light preset rebinds the shape workbench', async () => {
+    const { page, problems } = await visit('/theming')
+    try {
+      await hydrate(page)
+      const workbench = page.locator('[data-demo="shapes"]')
+      const specimen = workbench.locator('[data-testid="shape-specimen"]')
+      const presets = workbench.locator('[role="group"][aria-label="Example lights"]')
+      const night = presets.locator('button', { hasText: 'Night' })
+      const ground = () =>
+        specimen.evaluate(element => getComputedStyle(element).backgroundColor)
+
+      // The workbench starts on Paper, whose ground is #f9f5eb.
+      await page.locator('#shapes').scrollIntoViewIfNeeded()
+      await workbench.scrollIntoViewIfNeeded()
+      expect(await night.getAttribute('aria-pressed')).toBe('false')
+      expect(await ground()).toBe('rgb(249, 245, 235)')
+      await workbench.screenshot({ path: join(SCREENSHOTS, 'theming-shapes-paper.png') })
+
+      // Night's ground is #19161d, bound to the specimen with Theme.bindings.
+      await night.click()
+      await expect.poll(() => night.getAttribute('aria-pressed')).toBe('true')
+      await expect.poll(ground).toBe('rgb(25, 22, 29)')
+      await workbench.screenshot({ path: join(SCREENSHOTS, 'theming-shapes-night.png') })
       expect(problems).toEqual([])
     } finally {
       await page.close()

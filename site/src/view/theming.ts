@@ -23,12 +23,22 @@ import {
 } from '../demo/theming/scope.ts'
 import scopeSource from '../demo/theming/scope.ts?raw'
 import '../demo/theming/themes.ts'
+import shapeSource from '../demo/theming/shape.ts?raw'
 import themesSource from '../demo/theming/themes.ts?raw'
 import { contrastPairs, semantic } from '../demo/theming/tokens.ts'
 import tokensSource from '../demo/theming/tokens.ts?raw'
 import * as Design from '../design.ts'
 import { PageIntro, articleStyle } from './guide.ts'
 import { Bullets, Paragraph, Rich, Section, Subsection } from './prose.ts'
+import {
+  LIGHT_FIELDS,
+  Light,
+  LightColor,
+  LightPreset,
+  type ShapeMessages,
+  ShapeWorkbench,
+  lightPreset,
+} from './themingShape.ts'
 
 const { color, font, radius, space, text } = Design.tokens
 
@@ -233,12 +243,15 @@ const otherBrand = (brand: Brand): Brand => (brand === 'Harbor' ? 'Orchard' : 'H
 
 // MODEL
 
-/** The theming page's state: the scope the controls chose, and the brand JSON in the
- *  decoder with the example it came from, if it is still unedited. */
+/** The theming page's state: the scope the controls chose, the brand JSON in the
+ *  decoder, and the light in the shape workbench, each with the example it came from, if
+ *  it is still unedited. */
 export const ThemingModel = Schema.Struct({
   scope: Scope,
   brandPreset: Schema.Option(BrandPreset),
   brandSource: Schema.String,
+  light: Light,
+  lightPreset: Schema.Option(LightPreset),
 })
 /** The theming page's state. */
 export type ThemingModel = typeof ThemingModel.Type
@@ -252,6 +265,10 @@ export const ThemingMessage = UiSchema.TaggedEnum({
   SelectedDensity: { density: Density },
   ClickedBrandPreset: { preset: BrandPreset },
   UpdatedBrandSource: { source: Schema.String },
+  UpdatedLightColor: { color: LightColor, value: Schema.String },
+  UpdatedToneLightness: { lightness: Schema.Number },
+  UpdatedToneChroma: { chroma: Schema.Number },
+  ClickedLightPreset: { preset: LightPreset },
 })
 /** What a reader does on the theming page. */
 export type ThemingMessage = typeof ThemingMessage.Type
@@ -565,6 +582,14 @@ const CostTable = <M>(h: Html.H<M>) =>
 // VIEW
 
 const INITIAL_BRAND_PRESET: BrandPreset = 'Valid'
+const INITIAL_LIGHT_PRESET: LightPreset = 'Paper'
+
+const SHAPE_MESSAGES = {
+  clickedPreset: preset => ThemingMessage.ClickedLightPreset({ preset }),
+  updatedColor: (color, value) => ThemingMessage.UpdatedLightColor({ color, value }),
+  updatedLightness: lightness => ThemingMessage.UpdatedToneLightness({ lightness }),
+  updatedChroma: chroma => ThemingMessage.UpdatedToneChroma({ chroma }),
+} satisfies ShapeMessages<ThemingMessage>
 
 /** The theming page: layered tokens, themes, scopes, and brands decoded at runtime. */
 export const ThemingPage = Html.component({
@@ -576,6 +601,8 @@ export const ThemingPage = Html.component({
     scope: { mode: 'Light', brand: 'Harbor', density: 'Comfortable' },
     brandPreset: Option.some(INITIAL_BRAND_PRESET),
     brandSource: brandPresetSource(INITIAL_BRAND_PRESET),
+    light: lightPreset(INITIAL_LIGHT_PRESET),
+    lightPreset: Option.some(INITIAL_LIGHT_PRESET),
   }),
   update: {
     SelectedMode: ($, { mode }) => $.evolve({ scope: scope => ({ ...scope, mode }) }),
@@ -589,6 +616,23 @@ export const ThemingPage = Html.component({
       }),
     UpdatedBrandSource: ($, { source }) =>
       $.evolve({ brandPreset: Option.none(), brandSource: source }),
+    UpdatedLightColor: ($, { color, value }) =>
+      $.evolve({
+        light: light => ({ ...light, [LIGHT_FIELDS[color]]: value }),
+        lightPreset: Option.none(),
+      }),
+    UpdatedToneLightness: ($, { lightness }) =>
+      $.evolve({
+        light: light => ({ ...light, tone: { ...light.tone, lightness } }),
+        lightPreset: Option.none(),
+      }),
+    UpdatedToneChroma: ($, { chroma }) =>
+      $.evolve({
+        light: light => ({ ...light, tone: { ...light.tone, chroma } }),
+        lightPreset: Option.none(),
+      }),
+    ClickedLightPreset: ($, { preset }) =>
+      $.evolve({ light: lightPreset(preset), lightPreset: Option.some(preset) }),
   },
   view: (h, model) =>
     h.article
@@ -706,5 +750,31 @@ export const ThemingPage = Html.component({
           ),
         ]),
         PairsView(h, model.scope),
+        Section(h, 'shapes', 'Shapes: provide the values last', [
+          Paragraph(
+            h,
+            'A theme holds values. A shape holds the operations that make them: how each token is derived from a few others, before any of those exist. The values are provided later, the way an Effect `Layer` gets what it needs through `Layer.provide`. One shape can take many palettes.',
+          ),
+          Paragraph(
+            h,
+            'Below, a light is four colors and a tone. The shape lays ink over the ground for the panel and the rule, fades ink until it reads at APCA Lc 60 for muted text, picks whichever of ground or ink reads best on the dye, and makes four kind inks from one lightness and chroma. `Paint` does the arithmetic in JavaScript, so the built theme holds hex values that an editor theme or a contrast check can read as well as a browser.',
+          ),
+          CodeBlock(h, shapeSource, 'shape.ts'),
+          Paragraph(
+            h,
+            'Change any of the five values. The shape runs again and the theme is bound to the panel with `Theme.bindings`. Each swatch shows its value and its APCA contrast with what it pairs with: ink for the ground, panel, and rule, the dye for onDye, and the ground for the rest.',
+          ),
+        ]),
+        ShapeWorkbench(h, model.light, model.lightPreset, SHAPE_MESSAGES),
+        h.div
+          .pipe(css(Design.prose))
+          .children(
+            Bullets(h, [
+              '`Shape.build` takes only a shape that needs nothing more, so a missing light is a type error, not a blank page.',
+              '`Shape.provide` keeps the light to itself: the theme declares the roles, and an alias to the light becomes its value. `Shape.provideMerge` declares both.',
+              'A shape that reads and writes the same tree is a transformation, such as a density that scales the spacing or a brand that turns a hue. Provide it a light and you get the transformed light.',
+              '`Shape.decode` checks a light from outside the program against each token’s kind before anything is derived from it.',
+            ]),
+          ),
       ),
 })
