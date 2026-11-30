@@ -16,6 +16,7 @@ const PAGES = [
   'guide.html',
   'algebra.html',
   'theming.html',
+  'grid.html',
   'generative.html',
   'reference.html',
   'ui-kit.html',

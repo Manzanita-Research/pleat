@@ -7,6 +7,7 @@ import { FONT_URLS } from './design.ts'
 import { AppRoute } from './route.ts'
 import { AlgebraPage } from './view/algebra.ts'
 import { GenerativePage } from './view/generative.ts'
+import { GridPage } from './view/grid.ts'
 import { GuidePage } from './view/guide.ts'
 import { HomePage } from './view/home.ts'
 import { Layout } from './view/layout.ts'
@@ -54,6 +55,7 @@ const routeTitle = (route: AppRoute): string =>
     Algebra: () => `The algebra | ${TITLE_SUFFIX}`,
     Generative: () => `Generative interfaces | ${TITLE_SUFFIX}`,
     Theming: () => `Theming | ${TITLE_SUFFIX}`,
+    Grid: () => `The grid | ${TITLE_SUFFIX}`,
     UiKit: () => `Effect UI Kit | ${TITLE_SUFFIX}`,
     Reference: () => `Reference | ${TITLE_SUFFIX}`,
     NotFound: () => `Not found | ${TITLE_SUFFIX}`,
@@ -115,6 +117,7 @@ export const App = Html.component({
         Algebra: () => AlgebraPage(h),
         Generative: route => GenerativePage(h, { key: AppRoute.printPath(route) }),
         Theming: route => ThemingPage(h, { key: AppRoute.printPath(route) }),
+        Grid: route => GridPage(h, { key: AppRoute.printPath(route) }),
         UiKit: () => UiKitPage(h),
         Reference: () => ReferencePage(h),
         NotFound: () => NotFoundPage(h),

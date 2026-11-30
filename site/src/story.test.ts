@@ -4,6 +4,7 @@ import { Story } from '@effect/ui/testing'
 import { describe, expect, it } from '@effect/vitest'
 
 import { brandPresetSource } from './brandPresets.ts'
+import { GridMessage, GridPage } from './view/grid.ts'
 import { HomeMessage, HomePage } from './view/home.ts'
 import { ThemingMessage, ThemingPage } from './view/theming.ts'
 import { lightPreset } from './view/themingShape.ts'
@@ -55,6 +56,16 @@ describe('site choices', () => {
       s.send(ThemingMessage.ClickedLightPreset({ preset: 'Paper' }))
       expect(s.model.light).toEqual(lightPreset('Paper'))
       expect(s.model.lightPreset).toEqual(Option.some('Paper'))
+    }),
+  )
+
+  it.effect('the G key and the button both toggle the grid overlay', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(GridPage, {})
+      s.send(GridMessage.PressedGridKey())
+      expect(s.model.isGridShown).toBe(true)
+      s.send(GridMessage.ClickedGridToggle())
+      expect(s.model.isGridShown).toBe(false)
     }),
   )
 })

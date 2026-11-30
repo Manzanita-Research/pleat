@@ -13,7 +13,8 @@ import { launch } from './chromium.ts'
 // hydrates without an error, keeps the one sheet the server sent, and answers a reader's
 // clicks and keys; a link moves between pages without a reload. The kit page's parts change
 // their computed styles when their state changes, and the theming page's shape workbench
-// rebinds its theme when a reader picks another light. Run `pnpm site:build` first.
+// rebinds its theme when a reader picks another light. The grid page's overlay shows on the
+// G key and hides from its button. Run `pnpm site:build` first.
 
 const CLIENT = fileURLToPath(new URL('../../site/dist/client', import.meta.url))
 const SCREENSHOTS = fileURLToPath(new URL('./screenshots', import.meta.url))
@@ -140,6 +141,7 @@ const PAGES = [
   { path: '/guide', name: 'guide', title: 'Guide | Pleat', status: 200 },
   { path: '/algebra', name: 'algebra', title: 'The algebra | Pleat', status: 200 },
   { path: '/theming', name: 'theming', title: 'Theming | Pleat', status: 200 },
+  { path: '/grid', name: 'grid', title: 'The grid | Pleat', status: 200 },
   {
     path: '/generative',
     name: 'generative',
@@ -351,6 +353,43 @@ describe('the theming page', () => {
       await expect.poll(() => night.getAttribute('aria-pressed')).toBe('true')
       await expect.poll(ground).toBe('rgb(25, 22, 29)')
       await workbench.screenshot({ path: join(SCREENSHOTS, 'theming-shapes-night.png') })
+      expect(problems).toEqual([])
+    } finally {
+      await page.close()
+    }
+  })
+})
+
+describe('the grid page', () => {
+  test('the G key shows the overlay, and the button hides it', async () => {
+    const { page, problems } = await visit('/grid')
+    try {
+      await hydrate(page)
+      const overlay = page.locator('[data-demo="grid"] [data-testid="grid-overlay"]')
+      const toggle = page.locator('[data-testid="grid-toggle"]')
+      const display = () => overlay.evaluate(element => getComputedStyle(element).display)
+
+      const demo = page.locator('[data-demo="grid"]')
+
+      expect(await display()).toBe('none')
+      expect(await toggle.getAttribute('aria-pressed')).toBe('false')
+      await demo.screenshot({ path: join(SCREENSHOTS, 'grid-field.png') })
+
+      // G outside a text field: focus is on the theme button `hydrate` clicked.
+      await page.keyboard.press('g')
+      await expect.poll(display).not.toBe('none')
+      expect(await toggle.getAttribute('aria-pressed')).toBe('true')
+      await demo.screenshot({ path: join(SCREENSHOTS, 'grid-overlay.png') })
+
+      await toggle.click()
+      await expect.poll(display).toBe('none')
+      expect(await toggle.getAttribute('aria-pressed')).toBe('false')
+
+      // A phone: the field drops to its 28-unit half.
+      await page.setViewportSize({ width: 393, height: 852 })
+      await toggle.click()
+      await expect.poll(display).not.toBe('none')
+      await demo.screenshot({ path: join(SCREENSHOTS, 'grid-half.png') })
       expect(problems).toEqual([])
     } finally {
       await page.close()

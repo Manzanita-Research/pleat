@@ -313,6 +313,7 @@ export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
     links: [
       ['The algebra', 'Algebra'],
       ['Theming', 'Theming'],
+      ['The grid', 'Grid'],
     ],
   },
   {
@@ -332,6 +333,7 @@ const TOP_LINKS: ReadonlyArray<NavLink> = [
   ['Guide', 'Guide'],
   ['Algebra', 'Algebra'],
   ['Theming', 'Theming'],
+  ['Grid', 'Grid'],
   ['UI Kit', 'UiKit'],
   ['Generative', 'Generative'],
   ['Reference', 'Reference'],
@@ -497,6 +499,7 @@ const FOOTER_COLUMNS: ReadonlyArray<
       ['Guide', () => pageHref('Guide')],
       ['The algebra', () => pageHref('Algebra')],
       ['Theming', () => pageHref('Theming')],
+      ['The grid', () => pageHref('Grid')],
       ['Effect UI Kit', () => pageHref('UiKit')],
       ['Generative interfaces', () => pageHref('Generative')],
       ['API reference', () => pageHref('Reference')],

@@ -28,6 +28,11 @@
       "types": "./dist/server.d.ts",
       "import": "./dist/server.js"
     },
+    "./grid": {
+      "@pleat/source": "./src/grid.ts",
+      "types": "./dist/grid.d.ts",
+      "import": "./dist/grid.js"
+    },
     "./testing": {
       "@pleat/source": "./src/testing.ts",
       "types": "./dist/testing.d.ts",

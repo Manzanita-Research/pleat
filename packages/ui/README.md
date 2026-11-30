@@ -44,6 +44,34 @@ Classes Pleat doesn't own go through Effect UI's `.class('prose')` and are kept.
 
 `cssClass(...styles)` merges the same way and returns the class string, for places that take a class name instead of a builder, such as `HtmlHead.bodyClass`.
 
+## Grid
+
+For a `Grid`, `@pleat/ui/grid` has `gridOverlay(h, grid, { isShown })`, which draws the numbered ruler, unit lines, baselines, and column tracks over a frame's field, and `gridKey(message)`, a Subscription that sends `message` when G is pressed outside a text field:
+
+```ts
+import { gridKey, gridOverlay } from '@pleat/ui/grid'
+
+const GridPage = Html.component({
+  name: 'GridPage',
+  model: GridModel,
+  message: GridMessage,
+}).make({
+  init: () => ({ isGridShown: false }),
+  update: { PressedGridKey: $ => $.evolve({ isGridShown: !$.model.isGridShown }) },
+  subscriptions: () => [gridKey(GridMessage.PressedGridKey())],
+  view: (h, model) =>
+    h.div
+      .pipe(css(frame.host))
+      .children(
+        h.div
+          .pipe(css(frame.field))
+          .children(gridOverlay(h, grid, { isShown: model.isGridShown }), blocks),
+      ),
+})
+```
+
+It's a separate entry because `gridKey` is an Effect UI Subscription, built with `HtmlSubscription.shortcuts`, so it imports `@effect/ui` at runtime and the main entry never does. A component has one document `keydown` listener, so one with shortcuts of its own puts the row `{ key: 'g', message }` in its own `HtmlSubscription.shortcuts` table instead.
+
 ## Server rendering and static pages
 
 Wrap the document function you give Effect UI's server. Each page then carries the CSS it uses, and only that, in its head:
