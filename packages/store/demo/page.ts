@@ -1,6 +1,7 @@
-import * as Cloudflare from 'alchemy/Cloudflare'
 import { Config, Effect } from 'effect'
 import { HttpServerResponse } from 'effect/http'
+
+import * as Cloudflare from '@alchemy.run/cloudflare'
 
 import { Remote } from '../src/index.ts'
 import { catalog } from './catalog.ts'

@@ -43,18 +43,23 @@
     "@pleat/core": "workspace:^"
   },
   "peerDependencies": {
-    "alchemy": "2.0.0-beta.81",
-    "effect": "^4.0.0"
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "alchemy": "2.0.0-beta.87",
+    "effect": "^4.1.4"
   },
   "peerDependenciesMeta": {
+    "@alchemy.run/cloudflare": {
+      "optional": true
+    },
     "alchemy": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
     "@cloudflare/workers-types": "5.20261008.1",
-    "alchemy": "2.0.0-beta.81",
-    "effect": "4.0.0",
-    "vitest": "5.0.3"
+    "alchemy": "2.0.0-beta.87",
+    "effect": "4.1.7",
+    "vitest": "5.1.1"
   }
 }

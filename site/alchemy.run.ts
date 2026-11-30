@@ -1,43 +1,48 @@
 import * as Alchemy from 'alchemy'
-import * as Cloudflare from 'alchemy/Cloudflare'
 import * as Effect from 'effect/Effect'
 import { fileURLToPath } from 'node:url'
 
-// Foldkit owns the Vite build, including prerendered pages and the Cloudflare 404.
+import * as Cloudflare from '@alchemy.run/cloudflare'
+
+// The build prerenders every page, `404.html` included, into `dist/client`, so the docs
+// deploy as an assets-only Worker: no script, and Cloudflare's asset layer serves each request.
 const SITE_ROOT = fileURLToPath(new URL('.', import.meta.url))
 
-/** The docs site, built and deployed through Alchemy’s Foldkit integration. */
-export const Docs = Cloudflare.Website.Foldkit('Docs', {
+/** The docs site, built by its own build script and deployed as static assets. StaticSite
+ *  migrates the earlier `Docs/Worker` state to `Docs` itself. */
+export const Docs = Cloudflare.Website.StaticSite('Docs', {
   name: 'pleat-docs',
   domain: 'pleat.manzanita.dev',
-  rootDir: SITE_ROOT,
+  cwd: SITE_ROOT,
+  command: 'pnpm build',
+  outdir: 'dist/client',
   memo: {
     include: [
       'src/**',
       'scripts/**',
       'public/**',
+      'index.html',
       'vite.config.ts',
       'tsconfig.json',
       'package.json',
       '../package.json',
       '../pnpm-workspace.yaml',
       '../tsconfig.base.json',
+      // The site builds the workspace packages from source, so their edits rebuild it.
+      '../packages/core/src/**',
+      '../packages/core/package.json',
+      '../packages/ui/src/**',
+      '../packages/ui/package.json',
+      '../packages/store/src/**',
+      '../packages/store/package.json',
     ],
     lockfile: true,
-    workspaces: [
-      { cwd: '../packages/core', include: ['src/**', 'package.json'] },
-      { cwd: '../packages/foldkit', include: ['src/**', 'package.json'] },
-      { cwd: '../packages/store', include: ['src/**', 'package.json'] },
-    ],
   },
   assets: {
     notFoundHandling: '404-page',
     htmlHandling: 'auto-trailing-slash',
   },
-}).pipe(
-  // Keep the legacy worker identity supported by Alchemy’s StaticSite wrapper.
-  Alchemy.renamedFrom('Docs/Worker'),
-)
+})
 
 export default Alchemy.Stack(
   'Pleat',

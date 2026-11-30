@@ -1,4 +1,10 @@
-import type { Preset } from './message.ts'
+import { Schema } from 'effect'
+
+/** An example model answer on the generative page: one valid card, and three that the
+ *  schema rejects. */
+export const Preset = Schema.Literals(['Valid', 'UnknownTone', 'Injection', 'Overlong'])
+/** An example model answer on the generative page. */
+export type Preset = typeof Preset.Type
 
 const PRESETS: Readonly<Record<Preset, unknown>> = {
   Valid: {

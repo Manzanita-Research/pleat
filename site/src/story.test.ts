@@ -1,100 +1,90 @@
-import { Option } from 'effect'
-import { Command, given, message, model, story } from 'foldkit/story'
-import { fromString } from 'foldkit/url'
-import { describe, expect, test } from 'vitest'
+import { Effect, Option } from 'effect'
 
-import { Message, init, update } from './main.ts'
+import { Subscription } from '@effect/ui'
+import { Story } from '@effect/ui/testing'
+import { describe, expect, it } from '@effect/vitest'
 
-const initialModel = init(Option.getOrThrow(fromString('https://pleat.example/'))).model
+import { brandPresetSource } from './brandPresets.ts'
+import { AppRoute } from './route.ts'
+import { HomeMessage, HomePage } from './view/home.ts'
+import { ThemingMessage, ThemingPage } from './view/theming.ts'
+import { lightPreset } from './view/themingShape.ts'
+
+const THEMING = { route: AppRoute.Theming() }
 
 describe('site choices', () => {
-  test('changing one recipe dimension preserves the other choices', () => {
-    story(
-      update,
-      given(initialModel),
-      message(Message.SelectedTone({ tone: 'Quiet' })),
-      message(Message.SelectedSize({ size: 'Large' })),
-      message(Message.UpdatedPending({ isPending: true })),
-      message(Message.SelectedTone({ tone: 'Neutral' })),
-      Command.expectNone(),
-      model(model => {
-        expect(model.playground).toEqual({
-          tone: 'Neutral',
-          size: 'Large',
-          isPending: true,
-        })
-        expect(model.theming).toEqual(initialModel.theming)
-      }),
-    )
-  })
+  it.effect('changing one recipe dimension preserves the other choices', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(HomePage, {})
+      s.send(HomeMessage.SelectedTone({ tone: 'Quiet' }))
+        .send(HomeMessage.SelectedSize({ size: 'Large' }))
+        .send(HomeMessage.UpdatedPending({ isPending: true }))
+        .send(HomeMessage.SelectedTone({ tone: 'Neutral' }))
+      expect(s.model).toEqual({ tone: 'Neutral', size: 'Large', isPending: true })
+    }),
+  )
 
-  test('theme axes survive editing a brand and selecting another preset', () => {
-    story(
-      update,
-      given(initialModel),
-      message(Message.SelectedMode({ mode: 'Dark' })),
-      message(Message.SelectedBrand({ brand: 'Orchard' })),
-      message(Message.SelectedDensity({ density: 'Compact' })),
-      message(Message.UpdatedBrandSource({ source: '{"custom":true}' })),
-      model(model => {
-        expect(model.theming.brandSource).toBe('{"custom":true}')
-        expect(Option.isNone(model.theming.brandPreset)).toBe(true)
-      }),
-      message(Message.ClickedBrandPreset({ preset: 'Injection' })),
-      Command.expectNone(),
-      model(model => {
-        expect(model.theming.scope).toEqual({
-          mode: 'Dark',
-          brand: 'Orchard',
-          density: 'Compact',
-        })
-        expect(model.theming.brandPreset).toEqual(Option.some('Injection'))
-        expect(model.theming.brandSource).not.toBe('{"custom":true}')
-        expect(model.playground).toEqual(initialModel.playground)
-      }),
-    )
-  })
+  it.effect('theme axes survive editing a brand and selecting another preset', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(ThemingPage, THEMING)
+      s.send(ThemingMessage.SelectedMode({ mode: 'Dark' }))
+        .send(ThemingMessage.SelectedBrand({ brand: 'Orchard' }))
+        .send(ThemingMessage.SelectedDensity({ density: 'Compact' }))
+        .send(ThemingMessage.UpdatedBrandSource({ source: '{"custom":true}' }))
+      expect(s.model.brandSource).toBe('{"custom":true}')
+      expect(Option.isNone(s.model.brandPreset)).toBe(true)
 
-  test('editing a light keeps the rest of it and clears the preset', () => {
-    story(
-      update,
-      given(initialModel),
-      message(Message.ClickedLightPreset({ preset: 'Night' })),
-      message(Message.UpdatedLightColor({ color: 'Dye', value: '#0b699f' })),
-      message(Message.UpdatedToneChroma({ chroma: 0.05 })),
-      Command.expectNone(),
-      model(model => {
-        expect(model.theming.light.ground).toBe('#19161d')
-        expect(model.theming.light.dye).toBe('#0b699f')
-        expect(model.theming.light.tone).toEqual({ lightness: 0.8, chroma: 0.05 })
-        expect(Option.isNone(model.theming.lightPreset)).toBe(true)
-      }),
-      message(Message.ClickedLightPreset({ preset: 'Paper' })),
-      model(model => {
-        expect(model.theming.light).toEqual(initialModel.theming.light)
-        expect(model.theming.lightPreset).toEqual(Option.some('Paper'))
-      }),
-    )
-  })
+      s.send(ThemingMessage.ClickedBrandPreset({ preset: 'Injection' }))
+      expect(s.model.scope).toEqual({
+        mode: 'Dark',
+        brand: 'Orchard',
+        density: 'Compact',
+      })
+      expect(s.model.brandPreset).toEqual(Option.some('Injection'))
+      expect(s.model.brandSource).toBe(brandPresetSource('Injection'))
+    }),
+  )
 
-  test('a light from the store replaces the edited one', () => {
-    const light = {
-      ground: '#19161d',
-      ink: '#fff3ff',
-      dye: '#0b699f',
-      glow: '#ffb4e3',
-      tone: { lightness: 0.8, chroma: 0.11 },
-    }
-    story(
-      update,
-      given(initialModel),
-      message(Message.UpdatedLightColor({ color: 'Ink', value: '#000000' })),
-      message(Message.ReceivedStoreLight({ light, version: 3 })),
-      Command.expectNone(),
-      model(model => {
-        expect(model.theming.light).toEqual(light)
-        expect(Option.isNone(model.theming.store)).toBe(true)
-      }),
-    )
-  })
+  it.effect('editing a light keeps the rest of it and clears the preset', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(ThemingPage, THEMING)
+      s.send(ThemingMessage.ClickedLightPreset({ preset: 'Night' }))
+        .send(ThemingMessage.UpdatedLightColor({ color: 'Dye', value: '#0b699f' }))
+        .send(ThemingMessage.UpdatedToneChroma({ chroma: 0.05 }))
+      expect(s.model.light.ground).toBe('#19161d')
+      expect(s.model.light.dye).toBe('#0b699f')
+      expect(s.model.light.tone).toEqual({ lightness: 0.8, chroma: 0.05 })
+      expect(Option.isNone(s.model.lightPreset)).toBe(true)
+
+      s.send(ThemingMessage.ClickedLightPreset({ preset: 'Paper' }))
+      expect(s.model.light).toEqual(lightPreset('Paper'))
+      expect(s.model.lightPreset).toEqual(Option.some('Paper'))
+    }),
+  )
+
+  it.effect('a light from the store replaces the edited one', () =>
+    Effect.gen(function* () {
+      expect((yield* Story.make(ThemingPage, THEMING)).subscriptions).toEqual([])
+
+      const store = 'http://localhost:8787'
+      const s = yield* Story.make(ThemingPage, {
+        route: AppRoute.Theming({ search: { store } }),
+      })
+      const key = Subscription.keyOf('storeLight', [store, 'demo-paper'])
+      expect(s.subscriptions).toEqual([key])
+
+      const light = {
+        ground: '#19161d',
+        ink: '#fff3ff',
+        dye: '#0b699f',
+        glow: '#ffb4e3',
+        tone: { lightness: 0.8, chroma: 0.11 },
+      }
+      s.send(
+        ThemingMessage.UpdatedLightColor({ color: 'Ink', value: '#000000' }),
+      ).subscription(key, ThemingMessage.ReceivedStoreLight({ light, version: 3 }))
+      expect(s.model.light).toEqual(light)
+      expect(Option.isNone(s.model.lightPreset)).toBe(true)
+    }),
+  )
 })

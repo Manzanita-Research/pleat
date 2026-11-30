@@ -4,7 +4,7 @@ A theme store for [Pleat](../../README.md) on a Cloudflare Durable Object, and a
 
 ```sh
 pnpm add @pleat/core @pleat/store effect
-pnpm add -D alchemy # for the Worker and Durable Object
+pnpm add -D alchemy @alchemy.run/cloudflare # for the Worker and Durable Object
 ```
 
 ## A catalog
@@ -66,8 +66,26 @@ const remote = Remote.make(
 )
 ```
 
-- **Server rendering:** `Remote.apply(remote)` applies the latest version with `Global.theme` before you render, so `renderDocument` puts it in the page's stylesheet and the page never shows another theme first.
-- **Live:** `Remote.updates(remote)` is a Stream of every version from now on. It reconnects while the store is away. In a Foldkit app, map it to a Message in a Subscription.
+- **Server rendering:** `Remote.apply(remote)` applies the latest version with `Global.theme`. Run it before you serve pages, and `withPleat` from `@pleat/ui/server` puts the theme in each page's stylesheet, so the page never shows another theme first.
+- **Live:** `Remote.updates(remote)` is a Stream of every version from now on. It reconnects while the store is away. In an Effect UI component, map it to a message in `subscriptions`:
+
+  ```ts
+  import { Subscription } from '@effect/ui'
+  import { Stream } from 'effect'
+
+  // In the component's `make`:
+  subscriptions: () => [
+    Subscription.make(
+      'houseTheme',
+      Remote.updates(remote).pipe(
+        Stream.map(({ version }) => Message.ReceivedTheme({ values: version.values })),
+      ),
+    ),
+  ],
+  ```
+
+  Each `Received` also carries the built `theme`, ready for `Theme.bindings`.
+
 - **Offline:** without a network, or when the store sends something that doesn't pass, `Remote.latest` gives the pinned version.
 
 ## Try it locally
@@ -83,4 +101,4 @@ curl -X POST -H 'authorization: Bearer demo-token' \
   http://localhost:8787/demo-paper
 ```
 
-Open http://localhost:8788 for the page, and the docs site's `/theming?store=http://localhost:8787` to have the light editor follow the store. Publish another light and both change without a reload.
+Open http://localhost:8788 for the page, and the docs site's `/theming?store=http://localhost:8787` (run `pnpm site:dev` from the repository root) to have the light editor follow the store; `&theme=<name>` picks another theme than `demo-paper`. Publish another light and both change without a reload.

@@ -1,7 +1,8 @@
 import { RuntimeContext } from 'alchemy'
-import * as Cloudflare from 'alchemy/Cloudflare'
 import { Config, Effect, Layer, Option, Schema } from 'effect'
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
+
+import * as Cloudflare from '@alchemy.run/cloudflare'
 
 import type * as Catalog from './catalog.ts'
 import * as Routes from './routes.ts'

@@ -120,7 +120,8 @@ const liveUrl = (remote: Remote): string =>
 
 /** Every version the store publishes, starting with the latest, as it happens. The socket
  *  reconnects every 2 seconds while the store is away. A version that doesn't pass the
- *  entry's checks is skipped. In a Foldkit app, map it to a Message in a Subscription. */
+ *  entry's checks is skipped. In an Effect UI component, map it to a message with
+ *  `Subscription.make` in `subscriptions`. */
 export const updates = (remote: Remote): Stream.Stream<Received> =>
   Stream.callback<Frame>(queue =>
     Effect.acquireRelease(

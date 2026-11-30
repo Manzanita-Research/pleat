@@ -1,8 +1,5 @@
 {
   "$schema": "../node_modules/oxlint/configuration_schema.json",
-  "extends": [
-    "../.oxlintrc.json",
-    "./node_modules/@foldkit/oxlint-plugin/recommended.json"
-  ],
+  "extends": ["../.oxlintrc.json"],
   "ignorePatterns": ["**/*.d.ts"]
 }

@@ -189,11 +189,34 @@ export const STYLE_ATTRIBUTE = 'data-pleat'
 
 const escapeStyleText = (css: string): string => css.replace(/<\//g, '<\\/')
 
+/** Options for {@link styleTag}. */
+export type StyleTagOptions = Readonly<{
+  /** A Content Security Policy nonce for the element, for pages whose policy lists
+   *  `style-src 'nonce-...'`. */
+  nonce?: string
+}>
+
+const NONCE = /^[A-Za-z0-9+/_=-]+$/
+
 /** A `<style data-pleat>` element for a document head. Pass `html` to include only the atoms
  *  that page uses. Put it before every other stylesheet, so its layer order comes first; see
- *  {@link render}. */
-export const styleTag = (html?: string): string =>
-  `<style ${STYLE_ATTRIBUTE}>${escapeStyleText(html === undefined ? render() : renderFor(html))}</style>`
+ *  {@link render}. Throws on a `nonce` that is not base64 or base64url text. */
+export const styleTag = (html?: string, options: StyleTagOptions = {}): string => {
+  const { nonce } = options
+  if (nonce !== undefined && !NONCE.test(nonce)) {
+    throw new Error(
+      `[pleat] ${JSON.stringify(nonce)} is not a nonce: use base64 or base64url text.`,
+    )
+  }
+  const attributes =
+    nonce === undefined ? STYLE_ATTRIBUTE : `${STYLE_ATTRIBUTE} nonce="${nonce}"`
+  const css = html === undefined ? render() : renderFor(html)
+  return `<style ${attributes}>${escapeStyleText(css)}</style>`
+}
+
+/** @internal The atom registered for a class, if Pleat defined one. */
+export const atomOf = (className: string): Atom | undefined =>
+  atomsByClassName.get(className)
 
 /** Every atom defined so far, in emission order. */
 export const atoms = (): ReadonlyArray<Atom> => sortedAtoms()
@@ -317,16 +340,39 @@ const classOfRule = (rule: CSSRule): string => {
 const indexOfRule = (block: CSSGroupingRule, rule: CSSRule): number =>
   Array.prototype.indexOf.call(block.cssRules, rule)
 
+/** Inserts `rule` at `index`, returning its index, or `undefined` when the browser can't
+ *  parse it. A stylesheet drops a rule it can't parse, such as one for another engine's
+ *  pseudo-element (`::-moz-range-thumb` in Chromium, `::-webkit-slider-thumb` in Firefox),
+ *  and keeps the rest; `insertRule` throws instead, so Pleat drops it the same way. */
+const tryInsertRule = (
+  block: CSSGroupingRule,
+  rule: string,
+  index: number,
+): number | undefined => {
+  try {
+    return block.insertRule(rule, index)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'SyntaxError') {
+      return undefined
+    }
+    throw error
+  }
+}
+
 const insertGlobal = (target: Mounted, global: Global): void => {
   const block = global.layer === 'globals' ? target.globals : target.themes
   const existing = target.insertedGlobals.get(global.id)
   const existingIndex = existing === undefined ? -1 : indexOfRule(block, existing)
   // NOTE: the new rule goes in before the old one comes out, so a rule the browser rejects
   // leaves the old one in place.
-  const index = block.insertRule(
+  const index = tryInsertRule(
+    block,
     global.rule,
     existingIndex >= 0 ? existingIndex : block.cssRules.length,
   )
+  if (index === undefined) {
+    return
+  }
   if (existingIndex >= 0) {
     block.deleteRule(existingIndex + 1)
   }
@@ -370,10 +416,12 @@ const insertAtom = (target: Mounted, atom: Atom): void => {
   }
   const index = sortedIndex(target.insertedAtoms, atom)
   const at = ruleIndex(target, index)
-  target.atoms.insertRule(atom.rule, at)
+  target.insertedClassNames.add(atom.className)
+  if (tryInsertRule(target.atoms, atom.rule, at) === undefined) {
+    return
+  }
   target.ruleClassNames.splice(at, 0, atom.className)
   target.insertedAtoms.splice(index, 0, atom)
-  target.insertedClassNames.add(atom.className)
 }
 
 /** Takes in a server rule whose atom this page has just defined, moving the rule if atoms
@@ -445,7 +493,7 @@ const insertGlobals = (target: Mounted): void => {
  *  nothing.
  *
  *  Hydration: when the page has a server-rendered `<style data-pleat>`, from
- *  {@link styleTag} or `@pleat/foldkit/server`, Pleat adopts that stylesheet rather than
+ *  {@link styleTag} or `@pleat/ui/server`, Pleat adopts that stylesheet rather than
  *  adding another. It indexes the atoms the server sent and inserts every new atom into the
  *  same sheet at its sorted position, so server-rendered elements keep their cascade while
  *  the client renders others, whether or not the client ever touches them. That covers
