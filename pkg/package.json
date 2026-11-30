@@ -1,0 +1,19 @@
+{
+  "name": "pleat-pkg",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pack": "pkg pack --group '@pleat=../packages/*' --rebuild-all-path 'pkg/**'",
+    "publish": "pkg publish",
+    "setup": "alchemy profile edit --add Cloudflare",
+    "deploy": "alchemy deploy --stage prod",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@alchemy.run/pkg": "2.0.0-beta.87",
+    "@effect/platform-node": "4.1.7",
+    "alchemy": "2.0.0-beta.87",
+    "effect": "4.1.7"
+  }
+}

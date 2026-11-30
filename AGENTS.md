@@ -16,6 +16,7 @@ Pleat is a styling library for Effect UI and Effect v4. Read `README.md` first.
 - `packages/ui`: the Effect UI adapter. It reads and writes a builder's attributes and never imports `@effect/ui`, so it has no runtime dependency on the framework. `src/server.ts` and `src/testing.ts` are separate entries, so server and test code stay out of client bundles.
 - `site`: the docs site, an Effect UI app prerendered to static pages and styled only with Pleat. Snippets shown on the site live in `site/src/snippet` and are typechecked; import them with `?raw`.
 - `site/alchemy.run.ts`: the Alchemy stack that deploys the docs to Cloudflare. Deployment dependencies are devDependencies of `site`, sharing its Effect version and the root lockfile.
+- `pkg`: a private workspace for package previews: Alchemy's `pkg` CLI, which packs `@pleat/core` and `@pleat/ui`, and the stack for the preview registry, deployed separately from the docs.
 - `test/browser`: a private workspace for the Chromium tests: that the compiled cascade matches `Style.resolve`, that `@effect/ui-kit` components set what `When` selects, and that the built docs site hydrates and answers clicks. The last one reads `site/dist/client`, so it runs after `pnpm site:build`, and it leaves screenshots of every page in `test/browser/screenshots`.
 - `bench`: a private workspace for the render benchmark and its comparison dependencies. Update `bench/RESULTS.md` when the numbers move.
 

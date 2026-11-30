@@ -3,6 +3,7 @@ packages:
   - site
   - bench
   - test/browser
+  - pkg
 # This code generator uses TypeScript's JS API; source checks use root TS 7.
 packageExtensions:
   capnp-es@0.0.16:
