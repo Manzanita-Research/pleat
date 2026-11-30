@@ -1,7 +1,7 @@
 {
   "name": "@pleat/ui",
   "version": "0.2.0",
-  "description": "Pleat styles in Effect UI views, with server rendering and Story helpers.",
+  "description": "Pleat styles in Effect UI views, with server rendering and Scene test helpers.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

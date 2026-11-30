@@ -287,8 +287,9 @@ export const selected: Condition = stateSelector(
   '[data-selected], [aria-selected="true"]',
   Rank.selected,
 )
-/** A toggle that is on: `data-pressed` or `aria-pressed="true"`. For a pointer or key held
- *  down on the element, use {@link active}. */
+/** A toggle that is on, or a trigger whose popup is open: `data-pressed` or
+ *  `aria-pressed="true"`. `@effect/ui-kit` marks both, so a button looks held down while
+ *  its menu shows. For a pointer or key held down on the element, use {@link active}. */
 export const pressed: Condition = stateSelector(
   '[data-pressed], [aria-pressed="true"]',
   Rank.selected,
