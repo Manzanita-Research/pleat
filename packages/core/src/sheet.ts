@@ -243,8 +243,11 @@ type Mounted = Readonly<{
 
 let mounted: Mounted | undefined
 
+// NOTE: happy-dom has a document and a CSSStyleSheet, but its CSSOM drops cascade layers.
 const hasDocument = (): boolean =>
-  typeof document !== 'undefined' && typeof CSSStyleSheet !== 'undefined'
+  typeof document !== 'undefined' &&
+  typeof CSSStyleSheet !== 'undefined' &&
+  typeof CSSLayerBlockRule !== 'undefined'
 
 type LayerBlocks = Readonly<{
   globals: CSSGroupingRule
@@ -529,7 +532,8 @@ export const mount = (target: Document = document): void => {
   insertGlobals(state)
 }
 
-/** Makes sure every rule for `atoms` is in the browser stylesheet. On the server, does nothing.
+/** Makes sure every rule for `atoms` is in the browser stylesheet. On the server, or in a
+ *  DOM without cascade layers, does nothing.
  *
  *  Each atom is inserted at its sorted position among every atom already in the sheet,
  *  including the ones a server-rendered `<style data-pleat>` sent, so rules are ordered
