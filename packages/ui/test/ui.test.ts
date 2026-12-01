@@ -195,12 +195,15 @@ describe('cssClass', () => {
 
 describe('withPleat', () => {
   const document = (rendered: HtmlServer.Rendered<unknown>) =>
-    `<!doctype html><html><head>${rendered.head}<link rel="stylesheet" href="/app.css"></head><body>${rendered.html}</body></html>`
+    HtmlServer.document(
+      '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/app.css"></head><body><!--app-html--></body></html>',
+      rendered,
+    )
 
   test("opens the head with the page's own rules", async () => {
     const page = withPleat(document)(await render({ isSelected: true, percent: 42 }))
     expect(page).toContain(
-      '<head><style data-pleat>@layer theme, base, components, pleat',
+      '<head><meta charset="utf-8"><style data-pleat>@layer theme, base, components, pleat',
     )
     expect(page.indexOf('<style data-pleat>')).toBeLessThan(page.indexOf('/app.css'))
     for (const className of Style.merge(card, selectedRing).className.split(' ')) {
@@ -209,6 +212,24 @@ describe('withPleat', () => {
     for (const className of unusedOnThisPage.className.split(' ')) {
       expect(page).not.toContain(className)
     }
+  })
+
+  test("follows a charset that Vite's dev client comes before", async () => {
+    const vite = (rendered: HtmlServer.Rendered<unknown>) =>
+      HtmlServer.document(
+        '<!doctype html><html><head><script type="module" src="/@vite/client"></script><meta charset="UTF-8" /><link rel="stylesheet" href="/app.css"></head><body><!--app-html--></body></html>',
+        rendered,
+      )
+    const page = withPleat(vite)(await render({ isSelected: false, percent: 0 }))
+    expect(page).toContain('<meta charset="UTF-8" /><style data-pleat>')
+  })
+
+  test('puts the style in the head tags of a document with no <head>', async () => {
+    const rendered = await render({ isSelected: false, percent: 0 })
+    const fragment = (page: HtmlServer.Rendered<unknown>) => `${page.head}${page.html}`
+    expect(withPleat(fragment)(rendered)).toBe(
+      `${styleTag(rendered)}${rendered.head}${rendered.html}`,
+    )
   })
 
   test('ships every rule when asked, and a nonce when given one', async () => {

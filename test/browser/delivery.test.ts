@@ -1,7 +1,9 @@
 import type { Browser } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
+import { HtmlServer } from '@effect/ui/html'
 import { Global, Sheet, Style, Theme, Token, When } from '@pleat/core'
+import { withPleat } from '@pleat/ui/server'
 
 import { bundle } from './bundle.ts'
 import { launch } from './chromium.ts'
@@ -256,6 +258,27 @@ describe('Tailwind v4', () => {
     await opened.evaluate(() => {
       ;(globalThis as unknown as PleatGlobal).Pleat.Sheet.mount()
     })
+    const result = await opened.evaluate(measure)
+    await opened.close()
+    expect(result).toEqual(expected)
+  })
+
+  test('server-rendered by withPleat, with Tailwind linked in the template', async () => {
+    const template = `<!doctype html><html><head><meta charset="utf-8">${tailwind}</head><body><!--app-html--></body></html>`
+    const html = withPleat((rendered: HtmlServer.Rendered<unknown>) =>
+      HtmlServer.document(template, rendered),
+    )({
+      html: cardHtml,
+      state: {},
+      model: undefined,
+      failures: [],
+      head: '',
+      htmlAttributes: '',
+      bodyAttributes: '',
+    })
+    const opened = await browser.newPage()
+    await opened.setContent(html)
+    await opened.addScriptTag({ content: pleatScript })
     const result = await opened.evaluate(measure)
     await opened.close()
     expect(result).toEqual(expected)
