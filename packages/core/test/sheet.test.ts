@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { Global, Sheet, Style, Theme, Token, When } from '../src/index.ts'
 
@@ -58,6 +58,21 @@ describe('Sheet.styleTag', () => {
       /^<style data-pleat nonce="r4nd0m\+\/=">/,
     )
     expect(() => Sheet.styleTag('', { nonce: '"><script>' })).toThrow()
+  })
+})
+
+describe('Sheet.insert', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  test('does nothing in a DOM without cascade layers, such as happy-dom', () => {
+    vi.stubGlobal('document', {})
+    vi.stubGlobal('CSSStyleSheet', class {})
+    vi.stubGlobal('CSSLayerBlockRule', undefined)
+    const style = Style.make({ color: 'rgb(1, 2, 3)' })
+    expect(() => Sheet.insert([])).not.toThrow()
+    expect(Style.use(style)).toBe(style.className)
   })
 })
 
